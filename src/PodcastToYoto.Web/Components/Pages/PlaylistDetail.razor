@@ -197,16 +197,13 @@ else
 
     <section class="card">
         <div class="row card-head">
-            <h2 class="with-tip">Planned tracks <InfoTip Label="About planned tracks">What the next sync publishes, in order. Excluded tracks are shown struck through, where they would otherwise be.</InfoTip></h2>
+            <div class="row">
+                <h2>Planned tracks</h2>
+                <span class="muted meta">What the next sync publishes</span>
+            </div>
             <input class="text filter" placeholder="Filter…" @bind="_filter" @bind:event="oninput" />
         </div>
-        @if (_plan!.Warnings.Count > 0 || (_iconIndex is null && Icons.LastError is not null))
-        {
-            <p class="muted">
-                @foreach (var w in _plan.Warnings) { <span class="err-text">@(w + " ")</span> }
-                @if (_iconIndex is null && Icons.LastError is not null) { <span class="err-text">@Icons.LastError</span> }
-            </p>
-        }
+        @if (_iconIndex is null && Icons.LastError is not null) { <p class="muted"><span class="err-text">@Icons.LastError</span></p> }
         <div class="table-wrap">
         <table class="eps">
             <thead>
