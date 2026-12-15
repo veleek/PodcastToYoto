@@ -1,0 +1,11 @@
+@* A form's submit button that looks disabled until there's something to save. It stays clickable (the form ignores
+   the submit while nothing changed): a field commits its value on blur, so a really disabled button would swallow
+   the first click after typing. *@
+<button type="submit" class="primary @(Dirty ? "" : "idle")" disabled="@Busy" aria-disabled="@(Dirty ? "false" : "true")"
+        title="@(Dirty ? null : "No changes to save")">@Label</button>
+
+@code {
+    [Parameter] public string Label { get; set; } = "Save";
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public bool Dirty { get; set; }
+}

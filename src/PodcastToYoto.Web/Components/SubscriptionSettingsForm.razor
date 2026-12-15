@@ -1,5 +1,5 @@
 @* Settings of one source (podcast or Yoto playlist) within a playlist. *@
-<EditForm Model="Model" OnValidSubmit="OnValidSubmit" class="form">
+<EditForm EditContext="_ctx" OnValidSubmit="SubmitAsync" class="form">
     <DataAnnotationsValidator />
 
     <label>Name
@@ -85,10 +85,10 @@
         <label class="check"><InputCheckbox @bind-Value="Model.IncludeTrailers" /> Include trailers</label>
         <label class="check"><InputCheckbox @bind-Value="Model.MatchIcons" /> Episode icons: pick a Yoto icon from the emoji in each title</label>
     }
-    <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> Included in the playlist <span class="muted">· untick to keep its settings and favourites but leave its tracks off the playlist</span></label>
+    <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> <span>Included in the playlist <span class="hint">Untick to keep its settings and favourites but leave its tracks off the playlist.</span></span></label>
 
-    <div class="row">
-        <button type="submit" class="primary" disabled="@Busy">@SubmitLabel</button>
+    <div class="form-actions">
+        <SaveButton Label="@SubmitLabel" Busy="Busy" Dirty="IsDirty" />
         @ChildContent
     </div>
 </EditForm>
@@ -106,4 +106,24 @@
     /// <summary>The playlist interleaves its sources, so "same as the playlist" means newest first.</summary>
     [Parameter] public bool PlaylistInterleaved { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Save is only enabled once something changed. Off for forms that add something new.</summary>
+    [Parameter] public bool RequireChanges { get; set; }
+
+    private EditContext _ctx = default!;
+    private SubscriptionSettings? _tracked;
+    private string _baseline = "";
+
+    private bool IsDirty => !RequireChanges || FormSnapshot.Of(Model) != _baseline;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_tracked, Model)) return;
+        _tracked = Model;
+        _baseline = FormSnapshot.Of(Model);
+        _ctx = new EditContext(Model);
+        _ctx.OnFieldChanged += (_, _) => StateHasChanged();
+    }
+
+    private Task SubmitAsync(EditContext ctx) => IsDirty ? OnValidSubmit.InvokeAsync(ctx) : Task.CompletedTask;
 }
