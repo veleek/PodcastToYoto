@@ -1,12 +1,22 @@
-@* One button that cycles a track through normal (☆) → favourite (★) → excluded (⊘) → normal. *@
-<button class="star @Css" title="@Tip" aria-label="@Tip" @onclick="OnClick">@Glyph</button>
+@* One button that cycles a track through normal (☆) → favourite (★) → excluded (circle-slash) → normal. *@
+<button class="star @Css" title="@Tip" aria-label="@Tip" @onclick="OnClick">
+    @if (State == TrackState.Excluded)
+    {
+        @* Drawn rather than a ⊘ glyph, whose weight and size vary by font and don't match the star. *@
+        <svg class="excluded-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2" />
+            <line x1="3.8" y1="12.2" x2="12.2" y2="3.8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        </svg>
+    }
+    else { @Glyph }
+</button>
 
 @code {
     [Parameter, EditorRequired] public TrackState State { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
 
     private string Css => State switch { TrackState.Favourite => "on", TrackState.Excluded => "excluded", _ => "" };
-    private string Glyph => State switch { TrackState.Favourite => "★", TrackState.Excluded => "⊘", _ => "☆" };
+    private string Glyph => State == TrackState.Favourite ? "★" : "☆";
 
     private string Tip => State switch
     {
