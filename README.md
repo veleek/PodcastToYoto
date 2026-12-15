@@ -108,6 +108,9 @@ Either (or both):
 - **Service call**: set `Service` and `Token` (Profile → Security → Long-lived access tokens). For `notify.*` services the
   playlist page URL is passed as `data.url` / `data.clickAction` so tapping the phone notification opens it.
 
+A playlist update's message is short, e.g. "3 new tracks added; 12 tracks in total." Warnings and skipped tracks are
+kept in the playlist's sync history instead.
+
 Use **Settings → Send test notification** to check it.
 
 ### Episode icons

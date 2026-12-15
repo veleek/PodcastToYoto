@@ -233,8 +233,9 @@ public sealed class SyncEngine(
             return new SyncOutcome(SyncResult.NoChange, Summary("No changes.", entries.Count, run, skipped, plan, notes), plan);
 
         activity.Set(id, p.YotoCardId is null ? "Creating Yoto playlist…" : "Updating Yoto playlist…");
-        if (p.YotoCardId is not null)
-            await MergeExistingSettingsAsync(p.YotoCardId, request, ct);
+        var previousTracks = p.YotoCardId is not null
+            ? await MergeExistingSettingsAsync(p.YotoCardId, request, ct)
+            : new HashSet<string>(StringComparer.Ordinal);
 
         var card = await yoto.CreateOrUpdateContentAsync(request, ct);
         var created = p.YotoCardId is null;
@@ -244,7 +245,9 @@ public sealed class SyncEngine(
 
         var message = Summary(created ? $"Created playlist {p.YotoCardId}." : "Playlist updated.", entries.Count, run, skipped, plan, notes);
         logger.LogInformation("Playlist {Id} '{Name}': {Message}", id, p.Name, message);
-        await notify.NotifyAsync(new Notification(NotificationKind.PlaylistUpdated, p.Name, message, id), CancellationToken.None);
+        var added = entries.Count(e => !previousTracks.Contains(e.Audio.TrackUrl));
+        await notify.NotifyAsync(new Notification(NotificationKind.PlaylistUpdated, p.Name, NotificationMessage(created, entries.Count, added), id),
+            CancellationToken.None);
         return new SyncOutcome(SyncResult.Updated, message, plan);
     }
 
@@ -277,8 +280,11 @@ public sealed class SyncEngine(
         return matched ?? logo;
     }
 
-    /// <summary>Keep Yoto-side settings (resume timeout, playback type, cover if we have none) when updating.</summary>
-    private async Task MergeExistingSettingsAsync(string cardId, YotoContentRequest request, CancellationToken ct)
+    /// <summary>
+    /// Keep Yoto-side settings (resume timeout, playback type, cover if we have none) when updating.
+    /// Returns the playlist's current track URLs.
+    /// </summary>
+    private async Task<HashSet<string>> MergeExistingSettingsAsync(string cardId, YotoContentRequest request, CancellationToken ct)
     {
         JsonDocument doc;
         try
@@ -315,6 +321,8 @@ public sealed class SyncEngine(
             {
                 request.Metadata.Cover = new YotoCover { ImageL = img.GetString() };
             }
+
+            return YotoCardReader.Tracks(card).Select(t => t.TrackUrl).OfType<string>().ToHashSet(StringComparer.Ordinal);
         }
     }
 
@@ -341,6 +349,17 @@ public sealed class SyncEngine(
         foreach (var n in notes) sb.Append(' ').Append(n);
         return sb.ToString();
     }
+
+    /// <summary>
+    /// The short message sent to notification channels. The full <see cref="Summary"/> (warnings, skipped tracks, …) stays
+    /// in the sync history and the log.
+    /// </summary>
+    public static string NotificationMessage(bool created, int tracks, int added) =>
+        created ? $"Created with {Tracks(tracks)}."
+        : added > 0 ? $"{(added == 1 ? "1 new track" : $"{added} new tracks")} added; {Tracks(tracks)} in total."
+        : $"Updated; {Tracks(tracks)} in total.";
+
+    private static string Tracks(int n) => n == 1 ? "1 track" : $"{n} tracks";
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max];
 }
