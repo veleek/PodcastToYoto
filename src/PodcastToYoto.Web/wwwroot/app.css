@@ -75,7 +75,10 @@ table.eps tr.missing td { opacity: .6; }
 button.star { border: none; background: none; font-size: 1.4rem; line-height: 1; padding: 0 .15rem; color: var(--muted); display: block; }
 button.star.on { color: #e0a800; }
 button.star.excluded { color: var(--err); }
-button.star .excluded-icon { width: .8em; height: .8em; display: block; margin: .1em; }
+/* The excluded icon sits over an invisible star, so all three states take exactly the star's space in any font. */
+button.star.excluded { position: relative; }
+button.star .ghost { visibility: hidden; }
+button.star .excluded-icon { position: absolute; inset: 0; margin: auto; width: .76em; height: .76em; }
 table.eps tr.excluded td.title { text-decoration: line-through; opacity: .6; }
 .toast { padding: .5rem .8rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); margin: .5rem 0; }
 .subs { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
