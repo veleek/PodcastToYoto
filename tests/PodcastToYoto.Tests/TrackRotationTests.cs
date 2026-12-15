@@ -86,11 +86,22 @@ public class TrackRotationTests
     public void Favourites_are_always_on_and_not_rotated()
     {
         var s = Source(1, "t1", "t2", "t3");
-        s.Episodes[0].IsFavourite = true;
+        s.Episodes[0].State = TrackState.Favourite;
 
         Assert.Equal(["t1", "t2"], Sync(s, Now));
         Assert.Equal(["t1", "t3"], Sync(s, Now.AddDays(7)));
         Assert.Null(s.Episodes[0].RotationNumber);
+    }
+
+    [Fact]
+    public void Excluded_tracks_are_never_rotated_in()
+    {
+        var s = Source(1, "t1", "t2", "t3");
+        s.Episodes[1].State = TrackState.Excluded; // t2
+
+        Assert.Equal(["t1"], Sync(s, Now));
+        Assert.Equal(["t3"], Sync(s, Now.AddDays(7)));
+        Assert.Equal(["t1"], Sync(s, Now.AddDays(14)));
     }
 
     [Fact]

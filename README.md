@@ -132,6 +132,8 @@ A **playlist** is one Yoto MYO playlist; it draws from one or more **podcasts**.
 
 - Each podcast has its own rules: newest N episodes, favourites, a max episodes cap, trailers, icon settings, and
   optionally its own episode order when the playlist groups by podcast. It can be excluded without being removed.
+- Each episode or track has one toggle that cycles ☆ normal → ★ favourite (always on the playlist) → ⊘ excluded (never
+  on it, e.g. announcements) → normal.
 - Podcasts are reordered on the playlist page by dragging their ☰ handle (or focusing it and using the arrow keys).
 - The playlist has the Yoto playlist, title, cover (first podcast's artwork unless overridden), sync schedule, a max
   total tracks cap (oldest non-favourites are dropped first, across podcasts), and the track order: newest first,

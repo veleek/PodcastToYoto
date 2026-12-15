@@ -1,0 +1,25 @@
+@* One button that cycles a track through normal (☆) → favourite (★) → excluded (⊘) → normal. *@
+<button class="star @Css" title="@Tip" aria-label="@Tip" @onclick="OnClick">@Glyph</button>
+
+@code {
+    [Parameter, EditorRequired] public TrackState State { get; set; }
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private string Css => State switch { TrackState.Favourite => "on", TrackState.Excluded => "excluded", _ => "" };
+    private string Glyph => State switch { TrackState.Favourite => "★", TrackState.Excluded => "⊘", _ => "☆" };
+
+    private string Tip => State switch
+    {
+        TrackState.Favourite => "Favourite: always on the playlist · click to exclude",
+        TrackState.Excluded => "Excluded: never on the playlist · click to reset",
+        _ => "Click to pin as favourite",
+    };
+
+    /// <summary>The state a click moves to.</summary>
+    public static TrackState Next(TrackState s) => s switch
+    {
+        TrackState.Normal => TrackState.Favourite,
+        TrackState.Favourite => TrackState.Excluded,
+        _ => TrackState.Normal,
+    };
+}

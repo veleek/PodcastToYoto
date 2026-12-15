@@ -12,6 +12,7 @@ public sealed record PlannedPlaylist(IReadOnlyList<Episode> Episodes, IReadOnlyL
 public static class PlaylistPlanner
 {
     /// <summary>
+    /// Excluded episodes (<see cref="TrackState.Excluded"/>) are never picked.
     /// A whole playlist: each included podcast picks its own episodes (newest N ∪ favourites, capped at its max), and each
     /// Yoto playlist source its first N (or this week's rotation of N) ∪ favourite tracks; then the combined list is capped at the playlist's max and ordered
     /// by release date (optionally grouped by podcast), by title, or interleaved one track per source in turn.
@@ -133,7 +134,7 @@ public static class PlaylistPlanner
         Subscription s, IEnumerable<Episode> episodes, DateTimeOffset? now, List<TrackRotation.Week> rotations)
     {
         var warnings = new List<string>();
-        var ordered = InSourceOrder(s, episodes).ToList();
+        var ordered = InSourceOrder(s, episodes.Where(e => !e.IsExcluded)).ToList();
         IEnumerable<Episode> top;
         if (s.Selection == TrackSelection.RotateWeekly)
         {
@@ -187,6 +188,7 @@ public static class PlaylistPlanner
         var warnings = new List<string>();
 
         var candidates = episodes
+            .Where(e => !e.IsExcluded)
             .Where(e => s.IncludeTrailers || !string.Equals(e.EpisodeType, "trailer", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(e => e.PublishedAt ?? DateTimeOffset.MinValue)
             .ThenByDescending(e => e.FirstSeenAt)

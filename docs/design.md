@@ -73,7 +73,7 @@ erDiagram
         string EnclosureUrl
         int DurationSeconds
         string EpisodeType "full | bonus | trailer"
-        bool IsFavourite
+        string State "Normal | Favourite | Excluded"
         string IconMediaId "hand-picked icon; null = automatic"
         datetime MissingFromFeedSince "set instead of deleting"
         int AudioId FK
@@ -133,7 +133,7 @@ Runs per subscription, one subscription at a time:
 
 1. **Poll**: conditional GET with ETag / Last-Modified. A 304 skips parsing. Otherwise upsert episodes by GUID and record new ones.
 2. **Plan** (pure function, unit tested):
-   - candidates = episodes, excluding trailers unless `IncludeTrailers`
+   - candidates = episodes, excluding `Excluded` ones and trailers unless `IncludeTrailers`
    - desired = newest `RecentCount` ∪ favourites
    - if the count is over `MaxTracks`, drop the oldest non-favourites, then the oldest favourites; warn either way
    - sort by `Order`

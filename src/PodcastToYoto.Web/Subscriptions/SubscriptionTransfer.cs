@@ -43,6 +43,9 @@ public sealed class ExportedPodcast
     /// <summary>Episode GUIDs pinned as favourites.</summary>
     public List<string> Favourites { get; set; } = [];
 
+    /// <summary>Episode GUIDs excluded from the playlist.</summary>
+    public List<string> Excluded { get; set; } = [];
+
     /// <summary>Hand-picked icons: episode GUID → Yoto icon media id.</summary>
     public Dictionary<string, string> Icons { get; set; } = new();
 
@@ -147,6 +150,7 @@ public sealed class SubscriptionTransfer(
                 {
                     Settings = SubscriptionSettings.From(s),
                     Favourites = s.Episodes.Where(e => e.IsFavourite).Select(e => e.Guid).ToList(),
+                    Excluded = s.Episodes.Where(e => e.IsExcluded).Select(e => e.Guid).ToList(),
                     Icons = s.Episodes.Where(e => e.IconMediaId is not null).ToDictionary(e => e.Guid, e => e.IconMediaId!),
                     LogoIconMediaId = s.LogoIconMediaId,
                     LogoIconUrl = s.LogoIconUrl,
@@ -161,7 +165,7 @@ public sealed class SubscriptionTransfer(
     /// <summary>
     /// Playlists are matched to existing ones by Yoto playlist id, or by name when neither has one. Matches are updated;
     /// others are created. Within a playlist, podcasts are matched by feed URL; new ones are added and polled.
-    /// Favourites in the file are authoritative for each imported podcast.
+    /// Favourites and exclusions in the file are authoritative for each imported podcast.
     /// </summary>
     public async Task<ImportResult> ImportAsync(ExportFile file, CancellationToken ct = default)
     {
@@ -224,7 +228,7 @@ public sealed class SubscriptionTransfer(
                 for (var i = 0; i < x.Podcasts.Count; i++)
                 {
                     var p = x.Podcasts[i];
-                    var (set, missing) = await ApplyFavouritesAsync(podcastIds[i], p.Favourites, p.Icons, ct);
+                    var (set, missing) = await ApplyTrackStatesAsync(podcastIds[i], p.Favourites, p.Excluded, p.Icons, ct);
                     favSet += set;
                     favMissing += missing;
                     if (p.LogoIconMediaId is not null)
@@ -250,15 +254,17 @@ public sealed class SubscriptionTransfer(
         return validation.Select(v => v.ErrorMessage ?? "invalid");
     }
 
-    private async Task<(int Set, int Missing)> ApplyFavouritesAsync(
-        int subscriptionId, List<string> guids, Dictionary<string, string> icons, CancellationToken ct)
+    /// <returns>Favourites set and favourites not found (exclusions aren't counted).</returns>
+    private async Task<(int Set, int Missing)> ApplyTrackStatesAsync(
+        int subscriptionId, List<string> favourites, List<string> excluded, Dictionary<string, string> icons, CancellationToken ct)
     {
-        var wanted = guids.ToHashSet(StringComparer.Ordinal);
+        var wanted = favourites.ToHashSet(StringComparer.Ordinal);
+        var skip = excluded.ToHashSet(StringComparer.Ordinal);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var eps = await db.Episodes.Where(e => e.SubscriptionId == subscriptionId).ToListAsync(ct);
         foreach (var e in eps)
         {
-            e.IsFavourite = wanted.Contains(e.Guid);
+            e.State = wanted.Contains(e.Guid) ? TrackState.Favourite : skip.Contains(e.Guid) ? TrackState.Excluded : TrackState.Normal;
             e.IconMediaId = icons.GetValueOrDefault(e.Guid);
         }
         await db.SaveChangesAsync(ct);

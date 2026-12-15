@@ -19,6 +19,12 @@ public enum SourceKind { Podcast, YotoPlaylist }
 /// or a weekly rotation through the whole source (<see cref="Subscription.RotationNumber"/>).
 /// </summary>
 public enum TrackSelection { First, RotateWeekly }
+
+/// <summary>
+/// How an episode is treated when planning: <see cref="Favourite"/> = always on the playlist (subject to the caps),
+/// <see cref="Excluded"/> = never on it (e.g. announcements or trailers you don't want), <see cref="Normal"/> = picked by the usual rules.
+/// </summary>
+public enum TrackState { Normal, Favourite, Excluded }
 public enum SyncResult { Running, NoChange, Updated, Failed, DryRun }
 
 /// <summary>The single connected Yoto account (Id is always 1).</summary>
@@ -193,7 +199,10 @@ public sealed class Episode
     public string? EpisodeType { get; set; }
     public string? ImageUrl { get; set; }
 
-    public bool IsFavourite { get; set; }
+    public TrackState State { get; set; } = TrackState.Normal;
+
+    public bool IsFavourite => State == TrackState.Favourite;
+    public bool IsExcluded => State == TrackState.Excluded;
 
     /// <summary>
     /// Icon chosen by hand (Yoto media id); overrides automatic emoji matching. Null = automatic.

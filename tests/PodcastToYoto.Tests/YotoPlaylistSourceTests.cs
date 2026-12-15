@@ -91,7 +91,7 @@ public class YotoPlaylistSourceTests
     {
         var s = Source();
         YotoTrackMerger.Merge(s, Tracks(), Now);
-        s.Episodes[0].IsFavourite = true;
+        s.Episodes[0].State = TrackState.Favourite;
 
         // B moved first and renamed, A removed.
         var later = new[] { Tracks()[1] with { Title = "Renamed" } };
@@ -142,7 +142,7 @@ public class YotoPlaylistSourceTests
     public void Picked_tracks_plus_the_first_n_in_its_order()
     {
         var s = WithTracks(Source(), "t1", "t2", "t3", "t4");
-        s.Episodes[2].IsFavourite = true;
+        s.Episodes[2].State = TrackState.Favourite;
         var list = new Playlist { Name = "p" };
 
         Assert.Equal(["t3"], Titles(PlaylistPlanner.Plan(list, [s])));
@@ -166,8 +166,16 @@ public class YotoPlaylistSourceTests
         s.Episodes[0].MissingFromFeedSince = Now;
         Assert.Equal(["t2", "t3"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p" }, [s])));
 
-        s.Episodes[0].IsFavourite = true;
+        s.Episodes[0].State = TrackState.Favourite;
         Assert.Equal(["t1", "t2", "t3"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p" }, [s])));
+    }
+
+    [Fact]
+    public void Excluded_tracks_are_skipped_by_the_first_n()
+    {
+        var s = WithTracks(Source(first: 2), "t1", "t2", "t3");
+        s.Episodes[0].State = TrackState.Excluded;
+        Assert.Equal(["t2", "t3"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p" }, [s])));
     }
 
     [Fact]
@@ -214,11 +222,11 @@ public class YotoPlaylistSourceTests
         var src = WithTracks(Source(first: 10, max: 2), "t1", "t2", "t3");
         Assert.Equal(["t1", "t2"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p" }, [src])));
 
-        src.Episodes[2].IsFavourite = true; // non-picked tracks go first
+        src.Episodes[2].State = TrackState.Favourite; // non-picked tracks go first
         Assert.Equal(["t1", "t3"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p" }, [src])));
 
         src.MaxTracks = 100;
-        src.Episodes[2].IsFavourite = false;
+        src.Episodes[2].State = TrackState.Normal;
         Assert.Equal(["t1", "t2"], Titles(PlaylistPlanner.Plan(new Playlist { Name = "p", MaxTracks = 2 }, [src])));
     }
 

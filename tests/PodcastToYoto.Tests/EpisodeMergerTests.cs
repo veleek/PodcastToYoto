@@ -49,7 +49,7 @@ public class EpisodeMergerTests
     public void Updates_changed_fields_but_keeps_favourite_and_audio()
     {
         var e = Ep("a", "old");
-        e.IsFavourite = true;
+        e.State = TrackState.Favourite;
         e.AudioId = 7;
         var s = Sub(e);
 

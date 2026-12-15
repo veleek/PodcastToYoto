@@ -38,11 +38,21 @@ public class PlaylistPlannerTests
     public void Favourites_are_added_on_top_of_recent_in_date_order()
     {
         var eps = Eps(10);
-        eps[1].IsFavourite = true;  // e2
-        eps[8].IsFavourite = true;  // e9 (already recent)
+        eps[1].State = TrackState.Favourite;  // e2
+        eps[8].State = TrackState.Favourite;  // e9 (already recent)
 
         var p = PlaylistPlanner.Plan(Sub(recent: 3), eps);
         Assert.Equal(new[] { "e10", "e9", "e8", "e2" }, Titles(p));
+    }
+
+    [Fact]
+    public void Excluded_episodes_are_skipped_and_the_next_newest_takes_their_place()
+    {
+        var eps = Eps(10);
+        eps[9].State = TrackState.Excluded; // e10
+
+        var p = PlaylistPlanner.Plan(Sub(recent: 3), eps);
+        Assert.Equal(new[] { "e9", "e8", "e7" }, Titles(p));
     }
 
     [Fact]
@@ -61,7 +71,7 @@ public class PlaylistPlannerTests
         var eps = Eps(5);
         eps[4].MissingFromFeedSince = Day0; // e5 gone
         eps[3].MissingFromFeedSince = Day0; // e4 gone but favourite
-        eps[3].IsFavourite = true;
+        eps[3].State = TrackState.Favourite;
 
         var p = PlaylistPlanner.Plan(Sub(recent: 2), eps);
         Assert.Equal(new[] { "e4", "e3", "e2" }, Titles(p));
@@ -71,7 +81,7 @@ public class PlaylistPlannerTests
     public void Over_limit_drops_oldest_non_favourites_first()
     {
         var eps = Eps(10);
-        eps[0].IsFavourite = true; // e1
+        eps[0].State = TrackState.Favourite; // e1
 
         var p = PlaylistPlanner.Plan(Sub(recent: 5, max: 4), eps);
         Assert.Equal(new[] { "e10", "e9", "e8", "e1" }, Titles(p));
@@ -82,7 +92,7 @@ public class PlaylistPlannerTests
     public void Too_many_favourites_drops_oldest_favourites()
     {
         var eps = Eps(6);
-        foreach (var e in eps) e.IsFavourite = true;
+        foreach (var e in eps) e.State = TrackState.Favourite;
 
         var p = PlaylistPlanner.Plan(Sub(recent: 1, max: 3), eps);
         Assert.Equal(new[] { "e6", "e5", "e4" }, Titles(p));
