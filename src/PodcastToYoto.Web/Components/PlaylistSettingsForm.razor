@@ -3,6 +3,15 @@
 <EditForm EditContext="_ctx" OnValidSubmit="SubmitAsync" class="form">
     <DataAnnotationsValidator />
 
+    @if (LockEnabled)
+    {
+        <label class="check muted"><input type="checkbox" disabled /> <span>Enabled <span class="hint">Polled and synced automatically. Paused until you've reviewed the first sync.</span></span></label>
+    }
+    else
+    {
+        <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> <span>Enabled <span class="hint">Polled and synced automatically.</span></span></label>
+    }
+
     <label><span class="cap">Playlist title <span class="hint">As shown in the Yoto app.</span></span>
         <InputText @bind-Value="Model.Name" />
         <ValidationMessage For="() => Model.Name" />
@@ -13,17 +22,6 @@
             <span class="cap">Max tracks on card <span class="muted">(all podcasts together)</span></span>
             <InputNumber @bind-Value="Model.MaxTracks" min="1" max="100" ParsingErrorMessage="Enter a whole number." />
             <ValidationMessage For="() => Model.MaxTracks" />
-        </label>
-
-        <label>
-            <span class="cap">Order by</span>
-            <InputSelect @bind-Value="Model.Order">
-                <option value="@PlaylistOrder.NewestFirst">Newest first</option>
-                <option value="@PlaylistOrder.OldestFirst">Oldest first</option>
-                <option value="@PlaylistOrder.TitleAscending">Alphabetically A–Z</option>
-                <option value="@PlaylistOrder.TitleDescending">Alphabetically Z–A</option>
-                <option value="@PlaylistOrder.Interleaved">Interleaved (one from each source in turn)</option>
-            </InputSelect>
         </label>
 
         <label>
@@ -39,23 +37,41 @@
         </label>
     </div>
 
-    @if (Model.Order == PlaylistOrder.Interleaved)
-    {
-        <label class="check muted"><input type="checkbox" disabled /> <span>Group by podcast <span class="hint">Not used when interleaved.</span></span></label>
-    }
-    else
-    {
-        <label class="check"><InputCheckbox @bind-Value="Model.GroupByPodcast" /> Group by podcast</label>
-    }
+    <div class="order-settings">
+        <label>
+            <span class="cap">@(Model.GroupByPodcast ? "Default episode order" : "Order by")</span>
+            <InputSelect @bind-Value="Model.Order">
+                <option value="@PlaylistOrder.NewestFirst">Newest first</option>
+                <option value="@PlaylistOrder.OldestFirst">Oldest first</option>
+                <option value="@PlaylistOrder.TitleAscending">Alphabetically A–Z</option>
+                <option value="@PlaylistOrder.TitleDescending">Alphabetically Z–A</option>
+                <option value="@PlaylistOrder.Interleaved">Interleaved (one from each source in turn)</option>
+            </InputSelect>
+        </label>
 
-    @if (LockEnabled)
-    {
-        <label class="check muted"><input type="checkbox" disabled /> <span>Enabled <span class="hint">Polled and synced automatically. Paused until you've reviewed the first sync.</span></span></label>
-    }
-    else
-    {
-        <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> <span>Enabled <span class="hint">Polled and synced automatically.</span></span></label>
-    }
+        @if (Model.Order == PlaylistOrder.Interleaved)
+        {
+            <label class="check muted"><input type="checkbox" disabled /> <span>Group by podcast <span class="hint">Not used when interleaved.</span></span></label>
+        }
+        else
+        {
+            <label class="check"><InputCheckbox @bind-Value="Model.GroupByPodcast" /> Group by podcast</label>
+        }
+    </div>
+    <p class="hint order-description">
+        @if (Model.Order == PlaylistOrder.Interleaved)
+        {
+            <span>One track from each source in listed order; feed episodes use their own order, or newest first when set to “Same as the playlist”. Yoto tracks use their source order.</span>
+        }
+        else if (Model.GroupByPodcast)
+        {
+            <span>Podcasts play in the order listed below. Feed episodes use their podcast’s order, or @Format.Order(Model.Order) when set to “Same as the playlist”; Yoto tracks use their source order.</span>
+        }
+        else
+        {
+            <span>All tracks are sorted together: @Format.Order(Model.Order).</span>
+        }
+    </p>
 
     @ExtraFields
 

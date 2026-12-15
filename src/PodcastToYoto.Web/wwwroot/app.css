@@ -53,6 +53,8 @@ ul.plain { padding-left: 1.1rem; margin: .5rem 0 0; }
 form.form { display: grid; gap: .75rem; }
 form.form label { display: grid; gap: .25rem; font-weight: 500; }
 form.form label.check { display: flex; gap: .5rem; align-items: center; font-weight: 400; }
+form.form .order-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
+form.form .order-description { margin: -.25rem 0 0; }
 form.form input:not([type=checkbox]), form.form select, input.text { font: inherit; padding: .4rem .55rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); width: 100%; }
 form.form .grid2 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: auto; column-gap: .75rem; row-gap: 0; }
 /* caption / control / message rows shared across the columns */
@@ -62,7 +64,7 @@ form.form .grid2 > label.wide { grid-column: span 2; }
 form.form .combo { display: flex; gap: .5rem; }
 form.form .combo > input { flex: none; width: 4.5rem; }
 form.form .combo > select { flex: 1; min-width: 0; }
-@media (max-width: 760px) { form.form .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { form.form .grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } form.form .order-settings { grid-template-columns: 1fr; } }
 /* A checkbox's explanation sits on its own line under the label, not in a column beside it */
 form.form label.check { align-items: flex-start; }
 form.form label.check > input[type=checkbox] { margin-top: .3rem; flex: none; }
