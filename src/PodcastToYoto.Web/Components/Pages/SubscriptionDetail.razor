@@ -72,7 +72,6 @@ else
                 <div class="row">
                     <a class="button primary" href="/playlists/@_playlist.Id">Back to playlist</a>
                     <button @onclick="PollAsync" disabled="@(_busy || _activity is not null)">@(yoto ? "Check Yoto playlist" : "Check feed")</button>
-                    <button @onclick="() => _editing = !_editing">@(_editing ? "Close settings" : "Settings")</button>
                 </div>
                 @if (_activity is not null)
                 {
@@ -84,33 +83,34 @@ else
                 }
             </div>
         </div>
+        <button type="button" class="disclosure" aria-expanded="@(_editing ? "true" : "false")" @onclick="() => _editing = !_editing">
+            <span>⚙ @(yoto ? "Settings" : "Podcast settings")</span><span class="chev">@(_editing ? "▴" : "▾")</span>
+        </button>
+        @if (_editing)
+        {
+            <div class="disclosure-body">
+                <SubscriptionSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy" RequireChanges="true" PlaylistGroups="@(_playlist!.GroupByPodcast || _playlist.Order == PlaylistOrder.Interleaved)" PlaylistInterleaved="@(_playlist.Order == PlaylistOrder.Interleaved)">
+                    @if (_confirmDelete)
+                    {
+                        <button type="button" class="danger" @onclick="DeleteAsync">Really remove?</button>
+                        <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
+                    }
+                    else
+                    {
+                        <span class="action-with-tip">
+                            <button type="button" class="danger" @onclick="() => _confirmDelete = true">Remove from playlist</button>
+                            <InfoTip AlignEnd="true" Label="What removing does">Removing forgets its @items and favourites here; its tracks leave the Yoto playlist on the next sync.</InfoTip>
+                        </span>
+                    }
+                </SubscriptionSettingsForm>
+
+                @if (!yoto)
+                {
+                    <LogoIconPanel Podcast="_sub" Index="_iconIndex" OnChanged="LoadAsync" />
+                }
+            </div>
+        }
     </section>
-
-    @if (_editing)
-    {
-        <section class="card">
-            <h2>@(yoto ? "Settings" : "Podcast settings")</h2>
-            <SubscriptionSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy" RequireChanges="true" PlaylistGroups="@(_playlist!.GroupByPodcast || _playlist.Order == PlaylistOrder.Interleaved)" PlaylistInterleaved="@(_playlist.Order == PlaylistOrder.Interleaved)">
-                @if (_confirmDelete)
-                {
-                    <button type="button" class="danger" @onclick="DeleteAsync">Really remove?</button>
-                    <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
-                }
-                else
-                {
-                    <span class="action-with-tip">
-                        <button type="button" class="danger" @onclick="() => _confirmDelete = true">Remove from playlist</button>
-                        <InfoTip AlignEnd="true" Label="What removing does">Removing forgets its @items and favourites here; its tracks leave the Yoto playlist on the next sync.</InfoTip>
-                    </span>
-                }
-            </SubscriptionSettingsForm>
-
-            @if (!yoto)
-            {
-                <LogoIconPanel Podcast="_sub" Index="_iconIndex" OnChanged="LoadAsync" />
-            }
-        </section>
-    }
 
     <section class="card">
         @{
