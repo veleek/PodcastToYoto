@@ -25,6 +25,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         builder.Properties<SyncResult>().HaveConversion<string>();
         builder.Properties<SourceKind>().HaveConversion<string>();
         builder.Properties<TrackSelection>().HaveConversion<string>();
+        builder.Properties<TrackState>().HaveConversion<string>();
     }
 
     protected override void OnModelCreating(ModelBuilder b)

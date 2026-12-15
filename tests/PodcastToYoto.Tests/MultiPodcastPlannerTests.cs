@@ -39,8 +39,8 @@ public class MultiPodcastPlannerTests
     {
         // Migrated one-podcast playlists must publish exactly what the old subscription did, or every card republishes.
         var pod = Pod(1, "a", [1, 2, 3, 3, 4, 5, 6, 7], recent: 4, max: 5, order: order);
-        pod.Episodes[0].IsFavourite = true;
-        pod.Episodes[1].IsFavourite = true;
+        pod.Episodes[0].State = TrackState.Favourite;
+        pod.Episodes[1].State = TrackState.Favourite;
 
         var old = PlaylistPlanner.Plan(pod, pod.Episodes);
         var now = PlaylistPlanner.Plan(List(max: 5, order: order, grouped: grouped), [pod]);
@@ -93,7 +93,7 @@ public class MultiPodcastPlannerTests
     {
         var a = Pod(1, "a", [1, 5]);
         var b = Pod(2, "b", [2, 3], position: 1);
-        b.Episodes[0].IsFavourite = true; // b2
+        b.Episodes[0].State = TrackState.Favourite; // b2
 
         var p = PlaylistPlanner.Plan(List(max: 3, grouped: true), [a, b]);
         Assert.Equal(new[] { "a5", "b3", "b2" }, Titles(p));

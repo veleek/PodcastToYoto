@@ -54,13 +54,13 @@ else
                     @if (yoto)
                     {
                         <dt>Tracks</dt>
-                        <dd>@_sub.Episodes.Count total · @_sub.Episodes.Count(e => e.IsFavourite) favourites · @_positions.Count on playlist</dd>
+                        <dd>@_sub.Episodes.Count total · @_sub.Episodes.Count(e => e.IsFavourite) favourites@(_sub.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "") · @_positions.Count on playlist</dd>
                         <dt>Checked</dt>
                     }
                     else
                     {
                         <dt>Episodes</dt>
-                        <dd>@_sub.Episodes.Count total · @_sub.Episodes.Count(e => e.IsFavourite) favourites · @_positions.Count on playlist · @_sub.Episodes.Count(e => e.AudioId is not null) uploaded</dd>
+                        <dd>@_sub.Episodes.Count total · @_sub.Episodes.Count(e => e.IsFavourite) favourites@(_sub.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "") · @_positions.Count on playlist · @_sub.Episodes.Count(e => e.AudioId is not null) uploaded</dd>
                         <dt>Feed checked</dt>
                     }
                     <dd>@Format.Ago(_sub.LastPolledAt, Time.GetUtcNow())</dd>
@@ -116,6 +116,7 @@ else
             <div class="row">
                 <input class="text filter" placeholder="Filter…" @bind="_filter" @bind:event="oninput" />
                 <label class="row"><input type="checkbox" @bind="_favouritesOnly" /> Favourites</label>
+                <label class="row"><input type="checkbox" @bind="_excludedOnly" /> Excluded</label>
                 <label class="row"><input type="checkbox" @bind="_plannedOnly" /> On playlist</label>
                 @if (_confirmClearFavs)
                 {
@@ -160,10 +161,9 @@ else
                 @foreach (var e in VisibleEpisodes)
                 {
                     var pos = _positions.TryGetValue(e.Id, out var p) ? p : (int?)null;
-                    <tr class="@(e.MissingFromFeedSince is null ? "" : "missing") @(pos is null ? "" : "planned")" @key="e.Id">
+                    <tr class="@(e.MissingFromFeedSince is null ? "" : "missing") @(pos is null ? "" : "planned") @(e.IsExcluded ? "excluded" : "")" @key="e.Id">
                         <td>
-                            <button class="star @(e.IsFavourite ? "on" : "")" title="@(e.IsFavourite ? "Unpin" : "Pin as favourite")"
-                                    @onclick="() => ToggleFavouriteAsync(e)">@(e.IsFavourite ? "★" : "☆")</button>
+                            <TrackStateButton State="e.State" OnClick="() => CycleStateAsync(e)" />
                         </td>
                         <td class="num">
                             @if (pos is null && e.IsFavourite)
@@ -221,7 +221,7 @@ else
     private Episode? _iconFor;
     private Dictionary<int, int> _positions = new();
     private SubscriptionSettings _settings = new();
-    private bool _notFound, _busy, _editing, _confirmDelete, _favouritesOnly, _plannedOnly;
+    private bool _notFound, _busy, _editing, _confirmDelete, _favouritesOnly, _excludedOnly, _plannedOnly;
     private bool _confirmClearFavs;
     private string _filter = "";
     private string? _message, _activity;
@@ -243,6 +243,7 @@ else
 
     private IEnumerable<Episode> VisibleEpisodes => _sub!.Episodes
         .Where(e => !_favouritesOnly || e.IsFavourite)
+        .Where(e => !_excludedOnly || e.IsExcluded)
         .Where(e => !_plannedOnly || _positions.ContainsKey(e.Id))
         .Where(e => string.IsNullOrWhiteSpace(_filter) || e.Title.Contains(_filter, StringComparison.OrdinalIgnoreCase));
 
@@ -381,20 +382,20 @@ else
         Nav.NavigateTo($"/playlists/{PlaylistId}");
     }
 
-    private async Task ToggleFavouriteAsync(Episode e)
+    private async Task CycleStateAsync(Episode e)
     {
-        var value = !e.IsFavourite;
-        e.IsFavourite = value; // optimistic
+        var previous = e.State;
+        e.State = TrackStateButton.Next(previous); // optimistic
         Replan();
         try
         {
-            await Subscriptions.SetFavouriteAsync(e.Id, value);
+            await Subscriptions.SetStateAsync(e.Id, e.State);
         }
         catch (Exception ex)
         {
-            e.IsFavourite = !value;
+            e.State = previous;
             Replan();
-            _message = $"Couldn't update favourite: {ex.Message}";
+            _message = $"Couldn't update track: {ex.Message}";
         }
     }
 }

@@ -15,7 +15,7 @@ namespace PodcastToYoto.Web.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.13");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("PodcastToYoto.Web.Data.Audio", b =>
                 {
@@ -89,9 +89,6 @@ namespace PodcastToYoto.Web.Data.Migrations
                     b.Property<string>("ImageUrl")
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsFavourite")
-                        .HasColumnType("INTEGER");
-
                     b.Property<long?>("MissingFromFeedSince")
                         .HasColumnType("INTEGER");
 
@@ -106,6 +103,10 @@ namespace PodcastToYoto.Web.Data.Migrations
 
                     b.Property<int?>("SourceIndex")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("SubscriptionId")
                         .HasColumnType("INTEGER");

@@ -78,7 +78,7 @@ public sealed class SubscriptionService(
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var wanted = picked.ToHashSet(StringComparer.Ordinal);
         await db.Episodes.Where(e => e.SubscriptionId == id && wanted.Contains(e.Guid))
-            .ExecuteUpdateAsync(u => u.SetProperty(e => e.IsFavourite, true), ct);
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.State, TrackState.Favourite), ct);
         return (id, poll);
     }
 
@@ -161,8 +161,8 @@ public sealed class SubscriptionService(
     public async Task<int> ClearFavouritesAsync(int subscriptionId, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Episodes.Where(e => e.SubscriptionId == subscriptionId && e.IsFavourite)
-            .ExecuteUpdateAsync(u => u.SetProperty(e => e.IsFavourite, false), ct);
+        return await db.Episodes.Where(e => e.SubscriptionId == subscriptionId && e.State == TrackState.Favourite)
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.State, TrackState.Normal), ct);
     }
 
     /// <summary>Pin an icon for an episode (Yoto media id), or null to go back to automatic matching.</summary>
@@ -173,11 +173,11 @@ public sealed class SubscriptionService(
             .ExecuteUpdateAsync(u => u.SetProperty(e => e.IconMediaId, mediaId), ct);
     }
 
-    public async Task SetFavouriteAsync(int episodeId, bool favourite, CancellationToken ct = default)
+    public async Task SetStateAsync(int episodeId, TrackState state, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await db.Episodes.Where(e => e.Id == episodeId)
-            .ExecuteUpdateAsync(u => u.SetProperty(e => e.IsFavourite, favourite), ct);
+            .ExecuteUpdateAsync(u => u.SetProperty(e => e.State, state), ct);
     }
 
     /// <summary>Conditional GET of the feed (or a read of the source Yoto playlist), then reconcile episodes.</summary>

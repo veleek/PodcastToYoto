@@ -6,7 +6,7 @@ namespace PodcastToYoto.Web.Sync;
 /// Weekly rotation for a Yoto playlist source (<see cref="TrackSelection.RotateWeekly"/>). Each week puts on the
 /// <see cref="Subscription.RecentCount"/> tracks that have been off the playlist longest (never-used ones first, then by
 /// the rotation that last used them; ties in the source's order), so it works through the whole source without repeats.
-/// Favourites are always on and aren't rotated. The picks only change when a week is up, so every sync and dry run in a
+/// Favourites are always on and aren't rotated; excluded tracks are never picked. The picks only change when a week is up, so every sync and dry run in a
 /// week sees the same tracks. Pure: a sync records a new week with <see cref="Record"/>.
 /// </summary>
 public static class TrackRotation
@@ -22,7 +22,7 @@ public static class TrackRotation
     /// <param name="ordered">The source's tracks, in its order.</param>
     public static Week Current(Subscription s, IReadOnlyList<Episode> ordered, DateTimeOffset now)
     {
-        var candidates = ordered.Where(e => e.MissingFromFeedSince is null && !e.IsFavourite).ToList();
+        var candidates = ordered.Where(e => e.MissingFromFeedSince is null && e.State == TrackState.Normal).ToList();
         if (s.RotationNumber > 0 && s.RotationStartedAt is { } start && now < start + Period)
             return new Week(s, s.RotationNumber, start, candidates.Where(e => e.RotationNumber == s.RotationNumber).ToList(), IsNew: false);
 

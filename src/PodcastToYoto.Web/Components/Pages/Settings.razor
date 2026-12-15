@@ -29,7 +29,7 @@
     <p class="muted">
         <strong>Export settings</strong> downloads just the JSON: playlists, their podcasts, settings, target Yoto
         playlists,
-        favourites and icons, with no login. Episode history and uploads aren't included; they're rebuilt from the
+        favourites, excluded tracks and icons, with no login. Episode history and uploads aren't included; they're rebuilt from the
         feeds.
     </p>
     <dl class="kv">
@@ -69,9 +69,9 @@
         <p class="muted">
             Playlists matching an existing one (same Yoto playlist, or same name when neither has one) are updated; others
             are created.
-            Podcasts are matched by feed URL; new ones are added and their feeds checked. Favourites in the file replace the
+            Podcasts are matched by feed URL; new ones are added and their feeds checked. Favourites and excluded tracks in the file replace the
             current
-            favourites of each imported podcast. Exports from before playlists held several podcasts import as one-podcast
+            ones of each imported podcast. Exports from before playlists held several podcasts import as one-podcast
             playlists.
         </p>
         <InputFile OnChange="LoadFileAsync" accept=".json,application/json" />

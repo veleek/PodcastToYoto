@@ -164,12 +164,12 @@ else
                                 @if (s.IsYotoPlaylist)
                                 {
                                     var week = _plan?.Rotations.FirstOrDefault(r => r.Source.Id == s.Id);
-                                    <span>Yoto playlist · @_plannedPer.GetValueOrDefault(s.Id) on playlist · @(week is not null ? $"{s.RecentCount} rotating weekly + " : s.RecentCount > 0 ? $"first {s.RecentCount} + " : "")@s.Episodes.Count(e => e.IsFavourite) favourites of @s.Episodes.Count tracks
+                                    <span>Yoto playlist · @_plannedPer.GetValueOrDefault(s.Id) on playlist · @(week is not null ? $"{s.RecentCount} rotating weekly + " : s.RecentCount > 0 ? $"first {s.RecentCount} + " : "")@s.Episodes.Count(e => e.IsFavourite) favourites@(s.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "") of @s.Episodes.Count tracks
                                     · max @s.MaxTracks@(week is not null ? $" · {Format.NextRotation(week, Time.GetUtcNow())}" : "") · checked @Format.Ago(s.LastPolledAt, Time.GetUtcNow())</span>
                                 }
                                 else
                                 {
-                                    <span>@_plannedPer.GetValueOrDefault(s.Id) on playlist · @s.Episodes.Count episodes · @s.Episodes.Count(e => e.IsFavourite) favourites
+                                    <span>@_plannedPer.GetValueOrDefault(s.Id) on playlist · @s.Episodes.Count episodes · @s.Episodes.Count(e => e.IsFavourite) favourites@(s.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "")
                                     · newest @s.RecentCount, max @s.MaxTracks · checked @Format.Ago(s.LastPolledAt, Time.GetUtcNow())</span>
                                 }
                             </div>
@@ -217,8 +217,7 @@ else
                     var icon = EpisodeIcons.Describe(e, podcast, _iconIndex, match);
                     <tr class="planned @(e.MissingFromFeedSince is null ? "" : "missing")" @key="e.Id">
                         <td>
-                            <button class="star @(e.IsFavourite ? "on" : "")" title="@(e.IsFavourite ? "Unpin" : "Pin as favourite")"
-                                    @onclick="() => ToggleFavouriteAsync(e)">@(e.IsFavourite ? "★" : "☆")</button>
+                            <TrackStateButton State="e.State" OnClick="() => CycleStateAsync(e)" />
                         </td>
                         <td class="num">@pos</td>
                         <td>
@@ -522,20 +521,21 @@ else
         };
     }
 
-    private async Task ToggleFavouriteAsync(Episode e)
+    private async Task CycleStateAsync(Episode e)
     {
-        var value = !e.IsFavourite;
-        e.IsFavourite = value; // optimistic
+        var previous = e.State;
+        e.State = TrackStateButton.Next(previous); // optimistic
         Replan();
         try
         {
-            await Subscriptions.SetFavouriteAsync(e.Id, value);
+            await Subscriptions.SetStateAsync(e.Id, e.State);
+            if (e.IsExcluded) _message = $"Excluded “{e.Title}”. Undo it from its podcast's page.";
         }
         catch (Exception ex)
         {
-            e.IsFavourite = !value;
+            e.State = previous;
             Replan();
-            _message = $"Couldn't update favourite: {ex.Message}";
+            _message = $"Couldn't update track: {ex.Message}";
         }
     }
 

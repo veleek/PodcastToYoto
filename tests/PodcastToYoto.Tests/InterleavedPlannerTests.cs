@@ -37,7 +37,7 @@ public class InterleavedPlannerTests
             s.Episodes.Add(new Episode
             {
                 Id = Interlocked.Increment(ref _nextId), SubscriptionId = id, Guid = $"yoto:{titles[i]}", Title = titles[i],
-                EnclosureUrl = $"yoto:#{titles[i]}", SourceIndex = i, FirstSeenAt = Day0, IsFavourite = true,
+                EnclosureUrl = $"yoto:#{titles[i]}", SourceIndex = i, FirstSeenAt = Day0, State = TrackState.Favourite,
             });
         }
         return s;

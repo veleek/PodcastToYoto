@@ -48,7 +48,7 @@ public sealed class PlaylistService(
                 {
                     s.PlaylistId,
                     Summary = new PodcastSummary(s.Id, s.Name, s.FeedUrl, s.Enabled, s.CoverSourceUrl,
-                        s.Episodes.Count, s.Episodes.Count(e => e.IsFavourite), s.LastError),
+                        s.Episodes.Count, s.Episodes.Count(e => e.State == TrackState.Favourite), s.LastError),
                 })
                 .ToListAsync(ct))
             .ToLookup(x => x.PlaylistId, x => x.Summary);

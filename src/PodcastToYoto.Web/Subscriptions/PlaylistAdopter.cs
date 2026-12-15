@@ -82,7 +82,7 @@ public sealed class PlaylistAdopter(
             matched++;
             if (keepAsFavourites && !ep.IsFavourite)
             {
-                ep.IsFavourite = true;
+                ep.State = TrackState.Favourite;
                 newFavs++;
             }
 
