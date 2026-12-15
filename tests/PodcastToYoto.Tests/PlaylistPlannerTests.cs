@@ -56,6 +56,22 @@ public class PlaylistPlannerTests
     }
 
     [Fact]
+    public void Excluded_episodes_are_listed_for_display_where_they_would_have_been()
+    {
+        var eps = Eps(10);
+        eps[8].State = TrackState.Excluded; // e9
+        var s = Sub(recent: 3);
+        s.Episodes = eps;
+        var playlist = new Playlist { Name = "p", MaxTracks = 100 };
+
+        var plan = PlaylistPlanner.Plan(playlist, [s]);
+        var rows = PlaylistPlanner.WithExcluded(plan, playlist, [s]);
+        Assert.Equal(new[] { "e10", "e8", "e7" }, Titles(plan));
+        Assert.Equal(new (string, int?)[] { ("e10", 1), ("e9", null), ("e8", 2), ("e7", 3) },
+            rows.Select(r => (r.Episode.Title, r.Position)).ToArray());
+    }
+
+    [Fact]
     public void Trailers_excluded_unless_enabled()
     {
         var eps = Eps(5);

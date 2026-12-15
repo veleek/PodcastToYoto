@@ -200,7 +200,7 @@ else
             <input class="text filter" placeholder="Filter…" @bind="_filter" @bind:event="oninput" />
         </div>
         <p class="muted">
-            What the next sync publishes, in order.
+            What the next sync publishes, in order. Excluded tracks are shown struck through, where they would otherwise be.
             @foreach (var w in _plan!.Warnings) { <span class="err-text">@(" " + w)</span> }
             @if (_iconIndex is null && Icons.LastError is not null) { <span class="err-text">@(" " + Icons.LastError)</span> }
         </p>
@@ -210,12 +210,12 @@ else
                 <tr><th></th><th title="Position on playlist">#</th><th title="Icon on the player">Icon</th>@if (_multi) {<th class="wide-only">Podcast</th>}<th class="wide-only">Published</th><th>Title</th><th class="wide-only">Length</th><th class="wide-only" title="Uploaded to Yoto">☁️</th></tr>
             </thead>
             <tbody>
-                @foreach (var (e, pos) in _plan.Episodes.Select((e, i) => (e, i + 1)).Where(x => string.IsNullOrWhiteSpace(_filter) || x.e.Title.Contains(_filter, StringComparison.OrdinalIgnoreCase)))
+                @foreach (var (e, pos) in _rows.Where(x => string.IsNullOrWhiteSpace(_filter) || x.Episode.Title.Contains(_filter, StringComparison.OrdinalIgnoreCase)))
                 {
                     var podcast = _podcasts[e.SubscriptionId];
                     var match = EpisodeIcons.Match(e, podcast, _iconIndex);
                     var icon = EpisodeIcons.Describe(e, podcast, _iconIndex, match);
-                    <tr class="planned @(e.MissingFromFeedSince is null ? "" : "missing")" @key="e.Id">
+                    <tr class="@(pos is null ? "excluded" : "planned") @(e.MissingFromFeedSince is null ? "" : "missing")" @key="e.Id">
                         <td>
                             <TrackStateButton State="e.State" OnClick="() => CycleStateAsync(e)" />
                         </td>
@@ -294,6 +294,7 @@ else
 
     private Playlist? _playlist;
     private PlannedPlaylist? _plan;
+    private IReadOnlyList<(Episode Episode, int? Position)> _rows = [];
     private Dictionary<int, Subscription> _podcasts = new();
     private Dictionary<int, int> _plannedPer = new();
     private IconIndex? _iconIndex;
@@ -350,7 +351,9 @@ else
 
     private void Replan()
     {
-        _plan = PlaylistPlanner.Plan(_playlist!, _playlist!.Subscriptions, Time.GetUtcNow());
+        var now = Time.GetUtcNow();
+        _plan = PlaylistPlanner.Plan(_playlist!, _playlist!.Subscriptions, now);
+        _rows = PlaylistPlanner.WithExcluded(_plan, _playlist, _playlist.Subscriptions, now);
         _plannedPer = _plan.Episodes.GroupBy(e => e.SubscriptionId).ToDictionary(g => g.Key, g => g.Count());
         _multi = _plannedPer.Count > 1 || _playlist.Subscriptions.Count(s => s.Enabled) > 1;
     }
@@ -529,7 +532,6 @@ else
         try
         {
             await Subscriptions.SetStateAsync(e.Id, e.State);
-            if (e.IsExcluded) _message = $"Excluded “{e.Title}”. Undo it from its podcast's page.";
         }
         catch (Exception ex)
         {

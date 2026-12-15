@@ -18,7 +18,45 @@ public static class PlaylistPlanner
     /// by release date (optionally grouped by podcast), by title, or interleaved one track per source in turn.
     /// Uses each subscription's <see cref="Subscription.Episodes"/>.
     /// </summary>
-    public static PlannedPlaylist Plan(Playlist playlist, IEnumerable<Subscription> subscriptions, DateTimeOffset? now = null)
+    public static PlannedPlaylist Plan(Playlist playlist, IEnumerable<Subscription> subscriptions, DateTimeOffset? now = null) =>
+        Plan(playlist, subscriptions, now, includeExcluded: false);
+
+    /// <summary>
+    /// The planned tracks plus the excluded tracks that would be on the playlist if they weren't excluded, each at the place
+    /// it would have had (just before the next planned track that follows it then). Excluded ones have no position.
+    /// For display only, so excluded tracks can be found and un-excluded.
+    /// </summary>
+    public static IReadOnlyList<(Episode Episode, int? Position)> WithExcluded(
+        PlannedPlaylist plan, Playlist playlist, IEnumerable<Subscription> subscriptions, DateTimeOffset? now = null)
+    {
+        var rows = plan.Episodes.Select((e, i) => (Episode: e, Position: (int?)(i + 1))).ToList();
+        var unexcluded = Plan(playlist, subscriptions, now, includeExcluded: true).Episodes;
+        if (!unexcluded.Any(e => e.IsExcluded)) return rows;
+
+        var planned = new HashSet<Episode>(plan.Episodes, ReferenceEqualityComparer.Instance);
+        var pending = new List<Episode>();
+        var before = new Dictionary<Episode, List<Episode>>(ReferenceEqualityComparer.Instance);
+        foreach (var e in unexcluded)
+        {
+            if (e.IsExcluded) pending.Add(e);
+            else if (pending.Count > 0 && planned.Contains(e))
+            {
+                before[e] = pending;
+                pending = [];
+            }
+        }
+
+        var result = new List<(Episode, int?)>();
+        foreach (var row in rows)
+        {
+            if (before.TryGetValue(row.Episode, out var excluded)) result.AddRange(excluded.Select(x => (x, (int?)null)));
+            result.Add(row);
+        }
+        result.AddRange(pending.Select(x => (x, (int?)null)));
+        return result;
+    }
+
+    private static PlannedPlaylist Plan(Playlist playlist, IEnumerable<Subscription> subscriptions, DateTimeOffset? now, bool includeExcluded)
     {
         var warnings = new List<string>();
         var rotations = new List<TrackRotation.Week>();
@@ -29,7 +67,7 @@ public static class PlaylistPlanner
         var groups = new List<(Subscription Sub, List<Episode> Episodes)>();
         foreach (var s in podcasts)
         {
-            var (picked, w) = s.IsYotoPlaylist ? SelectTracks(s, s.Episodes, now, rotations) : Select(s, s.Episodes);
+            var (picked, w) = s.IsYotoPlaylist ? SelectTracks(s, s.Episodes, now, rotations, includeExcluded) : Select(s, s.Episodes, includeExcluded);
             groups.Add((s, picked));
             warnings.AddRange(multi ? w.Select(x => $"{s.Name}: {x}") : w);
         }
@@ -131,10 +169,10 @@ public static class PlaylistPlanner
     /// favourites; in its order.
     /// </summary>
     private static (List<Episode> Tracks, List<string> Warnings) SelectTracks(
-        Subscription s, IEnumerable<Episode> episodes, DateTimeOffset? now, List<TrackRotation.Week> rotations)
+        Subscription s, IEnumerable<Episode> episodes, DateTimeOffset? now, List<TrackRotation.Week> rotations, bool includeExcluded = false)
     {
         var warnings = new List<string>();
-        var ordered = InSourceOrder(s, episodes.Where(e => !e.IsExcluded)).ToList();
+        var ordered = InSourceOrder(s, episodes.Where(e => includeExcluded || !e.IsExcluded)).ToList();
         IEnumerable<Episode> top;
         if (s.Selection == TrackSelection.RotateWeekly)
         {
@@ -183,12 +221,12 @@ public static class PlaylistPlanner
 
 
     /// <summary>Newest <see cref="Subscription.RecentCount"/> ∪ favourites, capped at <see cref="Subscription.MaxTracks"/>; newest first.</summary>
-    private static (List<Episode> NewestFirst, List<string> Warnings) Select(Subscription s, IEnumerable<Episode> episodes)
+    private static (List<Episode> NewestFirst, List<string> Warnings) Select(Subscription s, IEnumerable<Episode> episodes, bool includeExcluded = false)
     {
         var warnings = new List<string>();
 
         var candidates = episodes
-            .Where(e => !e.IsExcluded)
+            .Where(e => includeExcluded || !e.IsExcluded)
             .Where(e => s.IncludeTrailers || !string.Equals(e.EpisodeType, "trailer", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(e => e.PublishedAt ?? DateTimeOffset.MinValue)
             .ThenByDescending(e => e.FirstSeenAt)
