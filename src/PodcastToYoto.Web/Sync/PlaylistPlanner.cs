@@ -4,7 +4,7 @@ namespace PodcastToYoto.Web.Sync;
 
 public sealed record PlannedPlaylist(IReadOnlyList<Episode> Episodes, IReadOnlyList<string> Warnings)
 {
-    /// <summary>This week's rotation of each rotating Yoto playlist source; a sync records the new ones.</summary>
+    /// <summary>This week's rotation of each rotating source; a sync records the new ones.</summary>
     public IReadOnlyList<TrackRotation.Week> Rotations { get; init; } = [];
 }
 
@@ -13,8 +13,9 @@ public static class PlaylistPlanner
 {
     /// <summary>
     /// Excluded episodes (<see cref="TrackState.Excluded"/>) are never picked.
-    /// A whole playlist: each included podcast picks its own episodes (newest N ∪ favourites, capped at its max), and each
-    /// Yoto playlist source its first N (or this week's rotation of N) ∪ favourite tracks; then the combined list is capped at the playlist's max and ordered
+    /// A whole playlist: each included podcast picks its own episodes (newest N ∪ this week's rotation of older ones ∪
+    /// favourites, capped at its max), and each Yoto playlist source its first N ∪ this week's rotation of the rest ∪
+    /// favourite tracks; then the combined list is capped at the playlist's max and ordered
     /// by release date (optionally grouped by podcast), by title, or interleaved one track per source in turn.
     /// Uses each subscription's <see cref="Subscription.Episodes"/>.
     /// </summary>
@@ -67,7 +68,7 @@ public static class PlaylistPlanner
         var groups = new List<(Subscription Sub, List<Episode> Episodes)>();
         foreach (var s in podcasts)
         {
-            var (picked, w) = s.IsYotoPlaylist ? SelectTracks(s, s.Episodes, now, rotations, includeExcluded) : Select(s, s.Episodes, includeExcluded);
+            var (picked, w) = s.IsYotoPlaylist ? SelectTracks(s, s.Episodes, now, rotations, includeExcluded) : Select(s, s.Episodes, now, rotations, includeExcluded);
             groups.Add((s, picked));
             warnings.AddRange(multi ? w.Select(x => $"{s.Name}: {x}") : w);
         }
@@ -144,8 +145,9 @@ public static class PlaylistPlanner
             var (tracks, w) = SelectTracks(s, episodes, now, rotations);
             return new PlannedPlaylist(tracks, w) { Rotations = rotations };
         }
-        var (newestFirst, warnings) = Select(s, episodes);
-        return new PlannedPlaylist(Ordered(newestFirst, s.Order).ToList(), warnings);
+        var podcastRotations = new List<TrackRotation.Week>();
+        var (newestFirst, warnings) = Select(s, episodes, now, podcastRotations);
+        return new PlannedPlaylist(Ordered(newestFirst, s.Order).ToList(), warnings) { Rotations = podcastRotations };
     }
 
     /// <summary>
@@ -164,24 +166,19 @@ public static class PlaylistPlanner
     }
 
     /// <summary>
-    /// A Yoto playlist source: the first <see cref="Subscription.RecentCount"/> tracks still in the source (in its order), or
-    /// this week's rotation of that many (<see cref="TrackRotation"/>, added to <paramref name="rotations"/>), ∪ favourites, capped at <see cref="Subscription.MaxTracks"/> by dropping the last non-favourites, then the last
-    /// favourites; in its order.
+    /// A Yoto playlist source: the first <see cref="Subscription.RecentCount"/> tracks still in the source (in its order) ∪
+    /// this week's rotation of <see cref="Subscription.RotatingCount"/> of the rest (<see cref="TrackRotation"/>, added to
+    /// <paramref name="rotations"/>) ∪ favourites, capped at <see cref="Subscription.MaxTracks"/> by dropping the last
+    /// non-favourites, then the last favourites; in its order.
     /// </summary>
     private static (List<Episode> Tracks, List<string> Warnings) SelectTracks(
         Subscription s, IEnumerable<Episode> episodes, DateTimeOffset? now, List<TrackRotation.Week> rotations, bool includeExcluded = false)
     {
         var warnings = new List<string>();
         var ordered = InSourceOrder(s, episodes.Where(e => includeExcluded || !e.IsExcluded)).ToList();
-        IEnumerable<Episode> top;
-        if (s.Selection == TrackSelection.RotateWeekly)
-        {
-            var week = TrackRotation.Current(s, ordered, now ?? DateTimeOffset.UtcNow);
-            rotations.Add(week);
-            top = week.Tracks;
-        }
-        else top = ordered.Where(e => e.MissingFromFeedSince is null).Take(Math.Max(0, s.RecentCount));
-        var selected = new HashSet<Episode>(top, ReferenceEqualityComparer.Instance);
+        var first = ordered.Where(e => e.MissingFromFeedSince is null).Take(Math.Max(0, s.RecentCount));
+        var selected = new HashSet<Episode>(first, ReferenceEqualityComparer.Instance);
+        AddRotation(s, ordered.Where(e => !selected.Contains(e)).ToList(), now, rotations, selected);
         foreach (var f in ordered.Where(e => e.IsFavourite)) selected.Add(f);
 
         var tracks = ordered.Where(selected.Contains).ToList();
@@ -196,6 +193,16 @@ public static class PlaylistPlanner
             warnings.Add($"Capped at {max} tracks; {excess} left off.");
         }
         return (tracks, warnings);
+    }
+
+    /// <summary>Adds this week's rotation through <paramref name="pool"/> (in tie-break order) to <paramref name="selected"/>, if the source rotates.</summary>
+    private static void AddRotation(
+        Subscription s, IReadOnlyList<Episode> pool, DateTimeOffset? now, List<TrackRotation.Week> rotations, HashSet<Episode> selected)
+    {
+        if (s.RotatingCount <= 0) return;
+        var week = TrackRotation.Current(s, pool, now ?? DateTimeOffset.UtcNow);
+        rotations.Add(week);
+        selected.UnionWith(week.Tracks);
     }
 
     private static readonly StringComparer TitleComparer =
@@ -220,8 +227,13 @@ public static class PlaylistPlanner
     }
 
 
-    /// <summary>Newest <see cref="Subscription.RecentCount"/> ∪ favourites, capped at <see cref="Subscription.MaxTracks"/>; newest first.</summary>
-    private static (List<Episode> NewestFirst, List<string> Warnings) Select(Subscription s, IEnumerable<Episode> episodes, bool includeExcluded = false)
+    /// <summary>
+    /// Newest <see cref="Subscription.RecentCount"/> ∪ this week's rotation of <see cref="Subscription.RotatingCount"/> older
+    /// episodes (oldest first among equals, so a new rotation starts at the beginning of the back catalogue) ∪ favourites,
+    /// capped at <see cref="Subscription.MaxTracks"/>; newest first.
+    /// </summary>
+    private static (List<Episode> NewestFirst, List<string> Warnings) Select(
+        Subscription s, IEnumerable<Episode> episodes, DateTimeOffset? now, List<TrackRotation.Week> rotations, bool includeExcluded = false)
     {
         var warnings = new List<string>();
 
@@ -235,6 +247,7 @@ public static class PlaylistPlanner
         // Recent = newest episodes still in the feed. Favourites may come from anywhere.
         var recent = candidates.Where(e => e.MissingFromFeedSince is null).Take(Math.Max(0, s.RecentCount));
         var selected = new HashSet<Episode>(recent, ReferenceEqualityComparer.Instance);
+        AddRotation(s, candidates.Where(e => !selected.Contains(e)).Reverse().ToList(), now, rotations, selected);
         foreach (var f in candidates.Where(e => e.IsFavourite)) selected.Add(f);
 
         var newestFirst = candidates.Where(selected.Contains).ToList();

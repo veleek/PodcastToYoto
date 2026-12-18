@@ -14,7 +14,7 @@ public class TrackRotationTests
         var s = new Subscription
         {
             Id = 7, Kind = SourceKind.YotoPlaylist, SourceCardId = "src01", Name = "Peppa", FeedUrl = "https://my.yotoplay.com/cards/src01",
-            RecentCount = perWeek, Selection = TrackSelection.RotateWeekly, UseOwnOrder = true, UseDefaultIcon = true,
+            RecentCount = 0, RotatingCount = perWeek, UseOwnOrder = true, UseDefaultIcon = true,
         };
         for (var i = 0; i < titles.Length; i++) Add(s, titles[i]);
         return s;
@@ -140,7 +140,7 @@ public class TrackRotationTests
         settings.ApplyTo(s);
         Assert.False(Assert.Single(Plan(s, Now.AddDays(1)).Rotations).IsNew); // nothing changed
 
-        settings.RecentCount = 2;
+        settings.RotatingCount = 2;
         settings.ApplyTo(s);
         Assert.Equal(["t2", "t3"], Sync(s, Now.AddDays(1)));
         Assert.Equal(Now.AddDays(1), s.RotationStartedAt);
@@ -165,9 +165,108 @@ public class TrackRotationTests
     public void First_n_ignores_the_rotation()
     {
         var s = Source(2, "t1", "t2", "t3");
-        s.Selection = TrackSelection.First;
+        (s.RecentCount, s.RotatingCount) = (2, 0);
         Assert.Equal(["t1", "t2"], Sync(s, Now));
         Assert.Empty(Plan(s, Now).Rotations);
         Assert.Equal(["t1", "t2"], Sync(s, Now.AddDays(7)));
+    }
+
+    [Fact]
+    public void First_n_plus_a_rotation_of_the_rest()
+    {
+        var s = Source(1, "t1", "t2", "t3", "t4");
+        s.RecentCount = 1;
+
+        Assert.Equal(["t1", "t2"], Sync(s, Now));
+        Assert.Equal(["t1", "t3"], Sync(s, Now.AddDays(7)));
+        Assert.Equal(["t1", "t4"], Sync(s, Now.AddDays(14)));
+        Assert.Equal(["t1", "t2"], Sync(s, Now.AddDays(21)));
+        Assert.Null(s.Episodes[0].RotationNumber); // first-N tracks aren't part of the rotation
+    }
+
+    private static Subscription Podcast(int recent, int rotating, int episodes)
+    {
+        var s = new Subscription
+        {
+            Id = 8, Name = "Silly Stories", FeedUrl = "https://example.com/feed", RecentCount = recent, RotatingCount = rotating, UseDefaultIcon = true,
+        };
+        // e1 is the oldest.
+        for (var i = 1; i <= episodes; i++)
+            s.Episodes.Add(new Episode
+            {
+                Id = Interlocked.Increment(ref _nextId), SubscriptionId = s.Id, Guid = $"e{i}", Title = $"e{i}",
+                EnclosureUrl = $"https://example.com/e{i}.mp3", PublishedAt = Now.AddDays(i - 100), FirstSeenAt = Now,
+            });
+        return s;
+    }
+
+    private static Episode Ep(Subscription s, int n) => s.Episodes[n - 1];
+
+    [Fact]
+    public void Podcast_rotates_older_episodes_alongside_the_newest()
+    {
+        var s = Podcast(recent: 2, rotating: 2, episodes: 7);
+
+        // Newest first: the 2 newest, then this week's rotation, oldest first through the back catalogue.
+        Assert.Equal(["e7", "e6", "e2", "e1"], Sync(s, Now));
+        Assert.Equal(["e7", "e6", "e4", "e3"], Sync(s, Now.AddDays(7)));
+        Assert.Equal(["e7", "e6", "e5", "e1"], Sync(s, Now.AddDays(14)));
+        Assert.Null(Ep(s, 7).RotationNumber);
+    }
+
+    [Fact]
+    public void Podcast_rotation_with_favourites_and_excluded_episodes()
+    {
+        var s = Podcast(recent: 1, rotating: 1, episodes: 5);
+        Ep(s, 1).State = TrackState.Excluded;
+        Ep(s, 3).State = TrackState.Favourite;
+
+        Assert.Equal(["e5", "e3", "e2"], Sync(s, Now));
+        Assert.Equal(["e5", "e4", "e3"], Sync(s, Now.AddDays(7)));
+        Assert.Equal(["e5", "e3", "e2"], Sync(s, Now.AddDays(14)));
+        Assert.Null(Ep(s, 1).RotationNumber);
+        Assert.Null(Ep(s, 3).RotationNumber);
+    }
+
+    [Fact]
+    public void Podcast_rotation_alone_or_favourites_alone()
+    {
+        var s = Podcast(recent: 0, rotating: 2, episodes: 3);
+        Assert.Equal(["e2", "e1"], Sync(s, Now));
+        Assert.Equal(["e3", "e1"], Sync(s, Now.AddDays(7)));
+
+        var favs = Podcast(recent: 0, rotating: 0, episodes: 3);
+        Ep(favs, 2).State = TrackState.Favourite;
+        Assert.Equal(["e2"], Sync(favs, Now));
+        Assert.Empty(Plan(favs, Now).Rotations);
+    }
+
+    [Fact]
+    public void Podcast_new_episode_pushes_the_oldest_recent_one_into_the_rotation()
+    {
+        var s = Podcast(recent: 1, rotating: 1, episodes: 3);
+        Assert.Equal(["e3", "e1"], Sync(s, Now));
+
+        s.Episodes.Add(new Episode
+        {
+            Id = Interlocked.Increment(ref _nextId), SubscriptionId = s.Id, Guid = "e4", Title = "e4",
+            EnclosureUrl = "https://example.com/e4.mp3", PublishedAt = Now, FirstSeenAt = Now,
+        });
+        Assert.Equal(["e4", "e1"], Sync(s, Now.AddDays(1))); // same week, same rotation pick
+        Assert.Equal(["e4", "e2"], Sync(s, Now.AddDays(7)));
+        Assert.Equal(["e4", "e3"], Sync(s, Now.AddDays(14)));
+    }
+
+    [Fact]
+    public void Old_exports_with_a_weekly_rotation_import_as_rotating_count()
+    {
+        var json = """{ "name": "Peppa", "feedUrl": "https://my.yotoplay.com/cards/src01", "recentCount": 3, "selection": "RotateWeekly" }""";
+        var settings = System.Text.Json.JsonSerializer.Deserialize<SubscriptionSettings>(json, SubscriptionTransfer.Json)!;
+        Assert.Equal((0, 3), (settings.RecentCount, settings.RotatingCount));
+
+        var first = System.Text.Json.JsonSerializer.Deserialize<SubscriptionSettings>(json.Replace("RotateWeekly", "First"), SubscriptionTransfer.Json)!;
+        Assert.Equal((3, 0), (first.RecentCount, first.RotatingCount));
+
+        Assert.DoesNotContain("selection", System.Text.Json.JsonSerializer.Serialize(settings, SubscriptionTransfer.Json));
     }
 }

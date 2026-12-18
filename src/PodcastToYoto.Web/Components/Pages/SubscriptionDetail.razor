@@ -114,28 +114,14 @@ else
 
     <section class="card">
         @{
-            var week = yoto ? _plan?.Rotations.FirstOrDefault(r => r.Source.Id == Id) : null;
+            var week = _plan?.Rotations.FirstOrDefault(r => r.Source.Id == Id);
             var warnings = OwnWarnings.ToList();
             var iconError = !_sub.UseDefaultIcon && _iconIndex is null && Icons.LastError is not null ? Icons.LastError : null;
         }
         <div class="row card-head">
             <h2 class="with-tip">@(yoto ? "Tracks" : "Episodes")
                 <InfoTip Label="@($"About the {items} list")">
-                    @if (yoto)
-                    {
-                        @if (week is not null)
-                        {
-                            <span>On the playlist: @_positions.Count tracks (@_sub.RecentCount rotating weekly + favourites, at most @_sub.MaxTracks).</span>
-                        }
-                        else
-                        {
-                            <span>On the playlist: @_positions.Count tracks (@(_sub.RecentCount > 0 ? $"first {_sub.RecentCount} in {Format.TrackOrder(_sub.Order)} + " : "")favourites, at most @_sub.MaxTracks).</span>
-                        }
-                    }
-                    else
-                    {
-                        <span>On the playlist: @_positions.Count episodes (@_sub.RecentCount most recent + favourites, at most @_sub.MaxTracks).</span>
-                    }
+                    <span>On the playlist: @_positions.Count @items (@Format.Selection(_sub), at most @_sub.MaxTracks).</span>
                     <span> # is the position in the whole playlist.</span>
                 </InfoTip>
             </h2>

@@ -253,15 +253,14 @@ namespace PodcastToYoto.Web.Data.Migrations
                     b.Property<int>("RecentCount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("RotatingCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("RotationNumber")
                         .HasColumnType("INTEGER");
 
                     b.Property<long?>("RotationStartedAt")
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("Selection")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
 
                     b.Property<string>("SourceCardId")
                         .HasColumnType("TEXT");

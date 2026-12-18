@@ -3,9 +3,10 @@ using PodcastToYoto.Web.Data;
 namespace PodcastToYoto.Web.Sync;
 
 /// <summary>
-/// Weekly rotation for a Yoto playlist source (<see cref="TrackSelection.RotateWeekly"/>). Each week puts on the
-/// <see cref="Subscription.RecentCount"/> tracks that have been off the playlist longest (never-used ones first, then by
-/// the rotation that last used them; ties in the source's order), so it works through the whole source without repeats.
+/// Weekly rotation for a podcast or Yoto playlist source (<see cref="Subscription.RotatingCount"/> &gt; 0). Each week puts on
+/// the <see cref="Subscription.RotatingCount"/> tracks from the pool (the tracks that aren't recent/first) that have been off
+/// the playlist longest (never-used ones first, then by the rotation that last used them; ties in the pool's order), so it
+/// works through the whole pool without repeats.
 /// Favourites are always on and aren't rotated; excluded tracks are never picked. The picks only change when a week is up, so every sync and dry run in a
 /// week sees the same tracks. Pure: a sync records a new week with <see cref="Record"/>.
 /// </summary>
@@ -19,10 +20,10 @@ public static class TrackRotation
         public DateTimeOffset NextChangeAt => StartedAt + Period;
     }
 
-    /// <param name="ordered">The source's tracks, in its order.</param>
-    public static Week Current(Subscription s, IReadOnlyList<Episode> ordered, DateTimeOffset now)
+    /// <param name="pool">The tracks to rotate through, in tie-break order (oldest first for podcasts, source order for Yoto playlists).</param>
+    public static Week Current(Subscription s, IReadOnlyList<Episode> pool, DateTimeOffset now)
     {
-        var candidates = ordered.Where(e => e.MissingFromFeedSince is null && e.State == TrackState.Normal).ToList();
+        var candidates = pool.Where(e => e.MissingFromFeedSince is null && e.State == TrackState.Normal).ToList();
         if (s.RotationNumber > 0 && s.RotationStartedAt is { } start && now < start + Period)
             return new Week(s, s.RotationNumber, start, candidates.Where(e => e.RotationNumber == s.RotationNumber).ToList(), IsNew: false);
 
@@ -31,7 +32,7 @@ public static class TrackRotation
             ? last + TimeSpan.FromTicks((now - last).Ticks / Period.Ticks * Period.Ticks)
             : now;
         var picked = new HashSet<Episode>(
-            candidates.OrderBy(e => e.RotationNumber ?? 0).Take(Math.Max(0, s.RecentCount)), // stable: ties stay in source order
+            candidates.OrderBy(e => e.RotationNumber ?? 0).Take(Math.Max(0, s.RotatingCount)), // stable: ties stay in source order
             ReferenceEqualityComparer.Instance);
         return new Week(s, s.RotationNumber + 1, newStart, candidates.Where(picked.Contains).ToList(), IsNew: true);
     }
