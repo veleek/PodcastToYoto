@@ -1,0 +1,16 @@
+@* An (i) that shows its text on hover or keyboard focus, and toggles it on tap (touch screens have no hover). *@
+<span class="info-tip @(_open ? "open" : "") @(AlignEnd ? "end" : "")">
+    <button type="button" class="info-btn" aria-label="@Label" aria-expanded="@(_open ? "true" : "false")"
+            @onclick="() => _open = !_open" @onfocusout="() => _open = false">i</button>
+    <span class="tip-body" role="tooltip">@ChildContent</span>
+</span>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Parameter] public string Label { get; set; } = "More info";
+
+    /// <summary>Open towards the left, for an (i) near the right edge.</summary>
+    [Parameter] public bool AlignEnd { get; set; }
+
+    private bool _open;
+}

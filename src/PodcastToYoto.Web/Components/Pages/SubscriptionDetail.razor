@@ -72,7 +72,6 @@ else
                 <div class="row">
                     <a class="button primary" href="/playlists/@_playlist.Id">Back to playlist</a>
                     <button @onclick="PollAsync" disabled="@(_busy || _activity is not null)">@(yoto ? "Check Yoto playlist" : "Check feed")</button>
-                    <button @onclick="() => _editing = !_editing">@(_editing ? "Close settings" : "Settings")</button>
                 </div>
                 @if (_activity is not null)
                 {
@@ -84,35 +83,62 @@ else
                 }
             </div>
         </div>
+        <button type="button" class="disclosure" aria-expanded="@(_editing ? "true" : "false")" @onclick="() => _editing = !_editing">
+            <span>⚙ @(yoto ? "Settings" : "Podcast settings")</span><span class="chev">@(_editing ? "▴" : "▾")</span>
+        </button>
+        @if (_editing)
+        {
+            <div class="disclosure-body">
+                <SubscriptionSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy" RequireChanges="true" PlaylistGroups="@(_playlist!.GroupByPodcast || _playlist.Order == PlaylistOrder.Interleaved)" PlaylistInterleaved="@(_playlist.Order == PlaylistOrder.Interleaved)">
+                    @if (_confirmDelete)
+                    {
+                        <button type="button" class="danger" @onclick="DeleteAsync">Really remove?</button>
+                        <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
+                    }
+                    else
+                    {
+                        <span class="action-with-tip">
+                            <button type="button" class="danger" @onclick="() => _confirmDelete = true">Remove from playlist</button>
+                            <InfoTip AlignEnd="true" Label="What removing does">Removing forgets its @items and favourites here; its tracks leave the Yoto playlist on the next sync.</InfoTip>
+                        </span>
+                    }
+                </SubscriptionSettingsForm>
+
+                @if (!yoto)
+                {
+                    <LogoIconPanel Podcast="_sub" Index="_iconIndex" OnChanged="LoadAsync" />
+                }
+            </div>
+        }
     </section>
 
-    @if (_editing)
-    {
-        <section class="card">
-            <h2>@(yoto ? "Settings" : "Podcast settings")</h2>
-            <SubscriptionSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy" PlaylistGroups="@(_playlist!.GroupByPodcast || _playlist.Order == PlaylistOrder.Interleaved)" PlaylistInterleaved="@(_playlist.Order == PlaylistOrder.Interleaved)">
-                @if (_confirmDelete)
-                {
-                    <button type="button" class="danger" @onclick="DeleteAsync">Really remove?</button>
-                    <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
-                }
-                else
-                {
-                    <button type="button" class="danger" @onclick="() => _confirmDelete = true">Remove from playlist</button>
-                }
-            </SubscriptionSettingsForm>
-            <p class="muted">Removing forgets its @items and favourites here; its tracks leave the Yoto playlist on the next sync.</p>
-        </section>
-
-        @if (!yoto)
-        {
-            <LogoIconPanel Podcast="_sub" Index="_iconIndex" OnChanged="LoadAsync" />
-        }
-    }
-
     <section class="card">
+        @{
+            var week = yoto ? _plan?.Rotations.FirstOrDefault(r => r.Source.Id == Id) : null;
+            var warnings = OwnWarnings.ToList();
+            var iconError = !_sub.UseDefaultIcon && _iconIndex is null && Icons.LastError is not null ? Icons.LastError : null;
+        }
         <div class="row card-head">
-            <h2>@(yoto ? "Tracks" : "Episodes")</h2>
+            <h2 class="with-tip">@(yoto ? "Tracks" : "Episodes")
+                <InfoTip Label="@($"About the {items} list")">
+                    @if (yoto)
+                    {
+                        @if (week is not null)
+                        {
+                            <span>On the playlist: @_positions.Count tracks (@_sub.RecentCount rotating weekly + favourites, at most @_sub.MaxTracks).</span>
+                        }
+                        else
+                        {
+                            <span>On the playlist: @_positions.Count tracks (@(_sub.RecentCount > 0 ? $"first {_sub.RecentCount} in {Format.TrackOrder(_sub.Order)} + " : "")favourites, at most @_sub.MaxTracks).</span>
+                        }
+                    }
+                    else
+                    {
+                        <span>On the playlist: @_positions.Count episodes (@_sub.RecentCount most recent + favourites, at most @_sub.MaxTracks).</span>
+                    }
+                    <span> # is the position in the whole playlist.</span>
+                </InfoTip>
+            </h2>
             <div class="row">
                 <input class="text filter" placeholder="Filter…" @bind="_filter" @bind:event="oninput" />
                 <label class="row"><input type="checkbox" @bind="_favouritesOnly" /> Favourites</label>
@@ -129,29 +155,21 @@ else
                 }
             </div>
         </div>
-        <p class="muted">
-            @if (yoto)
-            {
-                @if (_plan?.Rotations.FirstOrDefault(r => r.Source.Id == Id) is { } week)
+        @if (week is not null || warnings.Count > 0 || iconError is not null)
+        {
+            <p class="muted">
+                @if (week is not null)
                 {
-                    <span>On the playlist: @_positions.Count tracks (@_sub.RecentCount rotating weekly + favourites, at most @_sub.MaxTracks); @Format.NextRotation(week, Time.GetUtcNow()). # is the position in the whole playlist.</span>
+                    <span>Rotating weekly: @Format.NextRotation(week, Time.GetUtcNow()).</span>
                     @if (!week.IsNew)
                     {
                         <button class="link-btn" @onclick="RotateEarlyAsync" disabled="@(_busy || _activity is not null)">Rotate now</button>
                     }
                 }
-                else
-                {
-                    <span>On the playlist: @_positions.Count tracks (@(_sub.RecentCount > 0 ? $"first {_sub.RecentCount} in {Format.TrackOrder(_sub.Order)} + " : "")favourites, at most @_sub.MaxTracks). # is the position in the whole playlist.</span>
-                }
-            }
-            else
-            {
-                <span>On the playlist: @_positions.Count episodes (@_sub.RecentCount most recent + favourites, at most @_sub.MaxTracks). # is the position in the whole playlist.</span>
-            }
-            @foreach (var w in OwnWarnings) { <span class="err-text">@(" " + w)</span> }
-            @if (!_sub.UseDefaultIcon && _iconIndex is null && Icons.LastError is not null) { <span class="err-text">@(" " + Icons.LastError)</span> }
-        </p>
+                @foreach (var w in warnings) { <span class="err-text">@(" " + w)</span> }
+                @if (iconError is not null) { <span class="err-text">@(" " + iconError)</span> }
+            </p>
+        }
         <div class="table-wrap">
         <table class="eps">
             <thead>

@@ -1,9 +1,18 @@
 @inject Microsoft.Extensions.Options.IOptionsMonitor<PodcastToYoto.Web.Options.SyncOptions> SyncOptions
 
-<EditForm Model="Model" OnValidSubmit="OnValidSubmit" class="form">
+<EditForm EditContext="_ctx" OnValidSubmit="SubmitAsync" class="form">
     <DataAnnotationsValidator />
 
-    <label>Playlist title <span class="muted">(as shown in the Yoto app)</span>
+    @if (LockEnabled)
+    {
+        <label class="check muted"><input type="checkbox" disabled /> <span>Enabled <span class="hint">Polled and synced automatically. Paused until you've reviewed the first sync.</span></span></label>
+    }
+    else
+    {
+        <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> <span>Enabled <span class="hint">Polled and synced automatically.</span></span></label>
+    }
+
+    <label><span class="cap">Playlist title <span class="hint">As shown in the Yoto app.</span></span>
         <InputText @bind-Value="Model.Name" />
         <ValidationMessage For="() => Model.Name" />
     </label>
@@ -16,7 +25,21 @@
         </label>
 
         <label>
-            <span class="cap">Order by</span>
+            <span class="cap">Sync interval (minutes) <span class="hint">Blank uses the default: every @Format.Interval(SyncOptions.CurrentValue.DefaultPollInterval).</span></span>
+            <InputNumber @bind-Value="Model.PollIntervalMinutes" min="5" placeholder="@((int)SyncOptions.CurrentValue.DefaultPollInterval.TotalMinutes)" ParsingErrorMessage="Enter a whole number of minutes, or leave blank." />
+            <ValidationMessage For="() => Model.PollIntervalMinutes" />
+        </label>
+
+        <label>
+            <span class="cap">Cover image URL <span class="hint">Blank uses the first podcast's artwork.</span></span>
+            <InputText @bind-Value="Model.CoverImageUrl" />
+            <ValidationMessage For="() => Model.CoverImageUrl" />
+        </label>
+    </div>
+
+    <div class="order-settings">
+        <label>
+            <span class="cap">@(Model.GroupByPodcast ? "Default episode order" : "Order by")</span>
             <InputSelect @bind-Value="Model.Order">
                 <option value="@PlaylistOrder.NewestFirst">Newest first</option>
                 <option value="@PlaylistOrder.OldestFirst">Oldest first</option>
@@ -26,41 +49,36 @@
             </InputSelect>
         </label>
 
-        <label>
-            <span class="cap">Sync interval (minutes) <span class="muted">(blank = default: every @Format.Interval(SyncOptions.CurrentValue.DefaultPollInterval))</span></span>
-            <InputNumber @bind-Value="Model.PollIntervalMinutes" min="5" placeholder="@((int)SyncOptions.CurrentValue.DefaultPollInterval.TotalMinutes)" ParsingErrorMessage="Enter a whole number of minutes, or leave blank." />
-            <ValidationMessage For="() => Model.PollIntervalMinutes" />
-        </label>
-
-        <label>
-            <span class="cap">Cover image URL <span class="muted">(blank = first podcast's artwork)</span></span>
-            <InputText @bind-Value="Model.CoverImageUrl" />
-            <ValidationMessage For="() => Model.CoverImageUrl" />
-        </label>
+        @if (Model.Order == PlaylistOrder.Interleaved)
+        {
+            <label class="check muted"><input type="checkbox" disabled /> <span>Group by podcast <span class="hint">Not used when interleaved.</span></span></label>
+        }
+        else
+        {
+            <label class="check"><InputCheckbox @bind-Value="Model.GroupByPodcast" /> Group by podcast</label>
+        }
     </div>
+    <p class="hint order-description">
+        @if (Model.Order == PlaylistOrder.Interleaved)
+        {
+            <span>One track from each source in listed order; feed episodes use their own order, or newest first when set to “Same as the playlist”. Yoto tracks use their source order.</span>
+        }
+        else if (Model.GroupByPodcast)
+        {
+            <span>Podcasts play in the order listed below. Feed episodes use their podcast’s order, or @Format.Order(Model.Order) when set to “Same as the playlist”; Yoto tracks use their source order.</span>
+        }
+        else
+        {
+            <span>All tracks are sorted together: @Format.Order(Model.Order).</span>
+        }
+    </p>
 
-    @if (Model.Order == PlaylistOrder.Interleaved)
-    {
-        <label class="check muted"><input type="checkbox" disabled /> Group by podcast · not used when interleaved</label>
-    }
-    else
-    {
-        <label class="check"><InputCheckbox @bind-Value="Model.GroupByPodcast" /> Group by podcast</label>
-    }
-
-    @if (LockEnabled)
-    {
-        <label class="check muted"><input type="checkbox" disabled /> Enabled (polled and synced automatically) · paused until you've reviewed the first sync</label>
-    }
-    else
-    {
-        <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> Enabled (polled and synced automatically)</label>
-    }
+    @ExtraFields
 
     @if (ShowSubmit)
     {
-        <div class="row">
-            <button type="submit" class="primary" disabled="@Busy">@SubmitLabel</button>
+        <div class="form-actions">
+            <SaveButton Label="@SubmitLabel" Busy="Busy" Dirty="IsDirty" />
             @ChildContent
         </div>
     }
@@ -76,4 +94,30 @@
     /// <summary>Show "Enabled" as off and read-only (e.g. when attaching an existing playlist, which pauses syncing).</summary>
     [Parameter] public bool LockEnabled { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>More fields, saved by the page alongside the model (shown above the Save button).</summary>
+    [Parameter] public RenderFragment? ExtraFields { get; set; }
+
+    /// <summary>Something outside the model (e.g. <see cref="ExtraFields"/>) has unsaved changes.</summary>
+    [Parameter] public bool ExtraDirty { get; set; }
+
+    /// <summary>Save is only enabled once something changed (always for a new playlist's first save).</summary>
+    [Parameter] public bool RequireChanges { get; set; } = true;
+
+    private EditContext _ctx = default!;
+    private PlaylistSettings? _tracked;
+    private string _baseline = "";
+
+    private bool IsDirty => !RequireChanges || ExtraDirty || FormSnapshot.Of(Model) != _baseline;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_tracked, Model)) return;
+        _tracked = Model;
+        _baseline = FormSnapshot.Of(Model);
+        _ctx = new EditContext(Model);
+        _ctx.OnFieldChanged += (_, _) => StateHasChanged();
+    }
+
+    private Task SubmitAsync(EditContext ctx) => IsDirty ? OnValidSubmit.InvokeAsync(ctx) : Task.CompletedTask;
 }

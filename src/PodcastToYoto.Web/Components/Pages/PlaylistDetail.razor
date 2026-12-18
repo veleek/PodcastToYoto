@@ -70,7 +70,6 @@ else
                     <button class="primary" @onclick="SyncNow" disabled="@(_activity is not null)">Sync now</button>
                     <button @onclick="DryRunAsync" disabled="@(_activity is not null)">Dry run</button>
                     <button @onclick="PollAsync" disabled="@(_busy || _activity is not null)">Check feeds only</button>
-                    <button @onclick="() => _editing = !_editing">@(_editing ? "Close settings" : "Settings")</button>
                 </div>
                 @if (_activity is not null)
                 {
@@ -82,58 +81,64 @@ else
                 }
             </div>
         </div>
+        <button type="button" class="disclosure" aria-expanded="@(_editing ? "true" : "false")" @onclick="() => _editing = !_editing">
+            <span>⚙ Playlist settings</span><span class="chev">@(_editing ? "▴" : "▾")</span>
+        </button>
+        @if (_editing)
+        {
+            <div class="disclosure-body">
+                <PlaylistSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy" ExtraDirty="CardChanged">
+                    <ExtraFields>
+                        <div class="field">
+                            <span class="cap">Yoto playlist</span>
+                            @if (_changingCard)
+                            {
+                                <PlaylistPicker @bind-SelectedCardId="_pickCardId" @bind-KeepAsFavourites="_pickKeep" CurrentPlaylistId="Id" />
+                                <div><button type="button" class="link-btn" @onclick="() => _changingCard = false">Keep the current playlist</button></div>
+                            }
+                            else
+                            {
+                                <div class="row">
+                                    @if (_playlist.YotoCardId is null)
+                                    {
+                                        <span>None yet. A new playlist is created on the next sync.</span>
+                                    }
+                                    else
+                                    {
+                                        <span>Syncing to <CardLink CardId="@_playlist.YotoCardId" Title="@_playlist.Name" /></span>
+                                    }
+                                    <button type="button" @onclick="StartChangeCard">Change…</button>
+                                </div>
+                            }
+                        </div>
+                    </ExtraFields>
+                    <ChildContent>
+                        @if (_confirmDelete)
+                        {
+                            <button type="button" class="danger" @onclick="DeleteAsync">Really delete?</button>
+                            <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
+                        }
+                        else
+                        {
+                            <span class="action-with-tip">
+                                <button type="button" class="danger" @onclick="() => _confirmDelete = true">Delete playlist</button>
+                                <InfoTip AlignEnd="true" Label="What deleting does">Deleting removes the playlist, its podcasts and history here. The Yoto playlist is left untouched.</InfoTip>
+                            </span>
+                        }
+                    </ChildContent>
+                </PlaylistSettingsForm>
+            </div>
+        }
     </section>
-
-    @if (_editing)
-    {
-        <section class="card">
-            <h2>Playlist settings</h2>
-            <PlaylistSettingsForm Model="_settings" OnValidSubmit="SaveAsync" Busy="_busy">
-                @if (_confirmDelete)
-                {
-                    <button type="button" class="danger" @onclick="DeleteAsync">Really delete?</button>
-                    <button type="button" @onclick="() => _confirmDelete = false">Cancel</button>
-                }
-                else
-                {
-                    <button type="button" class="danger" @onclick="() => _confirmDelete = true">Delete playlist</button>
-                }
-            </PlaylistSettingsForm>
-            <p class="muted">Deleting removes the playlist, its podcasts and history here. The Yoto playlist is left untouched.</p>
-        </section>
-
-        <section class="card">
-            <h2>Yoto playlist</h2>
-            @if (_changingCard)
-            {
-                <PlaylistPicker @bind-SelectedCardId="_pickCardId" @bind-KeepAsFavourites="_pickKeep" CurrentPlaylistId="Id" />
-                <div class="row" style="margin-top:.75rem">
-                    <button class="primary" disabled="@(_busy || _pickCardId == _playlist.YotoCardId)" @onclick="ApplyCardAsync">
-                        @(_pickCardId is null ? "Create a new playlist on next sync" : "Use this playlist")
-                    </button>
-                    <button @onclick="() => _changingCard = false">Cancel</button>
-                </div>
-            }
-            else
-            {
-                <p class="row">
-                    @if (_playlist.YotoCardId is null)
-                    {
-                        <span>None yet. A new playlist is created on the next sync.</span>
-                    }
-                    else
-                    {
-                        <span>Syncing to <CardLink CardId="@_playlist.YotoCardId" Title="@_playlist.Name" /></span>
-                    }
-                    <button type="button" @onclick="StartChangeCard">Change playlist…</button>
-                </p>
-            }
-        </section>
-    }
 
     <section class="card">
         <div class="row card-head">
-            <h2>Podcasts</h2>
+            <h2 class="with-tip">Podcasts
+                @if (_playlist.Subscriptions.Count > 1)
+                {
+                    <InfoTip Label="About the podcast order">Order is the podcasts' preference order, and the group order when tracks are grouped by podcast (or the turn order when interleaved). Drag ☰ to reorder.</InfoTip>
+                }
+            </h2>
             <div class="row">
                 <a class="button" href="/playlists/@Id/podcasts/new">Add podcast</a>
                 <a class="button" href="/playlists/@Id/yoto/new" title="Reuse tracks from one of your Yoto playlists">Add from Yoto playlist</a>
@@ -145,10 +150,6 @@ else
         }
         else
         {
-            @if (_playlist.Subscriptions.Count > 1)
-            {
-                <p class="muted">Order is the podcasts' preference order, and the group order when tracks are grouped by podcast (or the turn order when interleaved).</p>
-            }
             <div class="subs">
                 @foreach (var (s, index) in _playlist.Subscriptions.Select((s, i) => (s, i)))
                 {
@@ -196,14 +197,16 @@ else
 
     <section class="card">
         <div class="row card-head">
-            <h2>Planned tracks</h2>
+            <h2 class="with-tip">Planned tracks <InfoTip Label="About planned tracks">What the next sync publishes, in order. Excluded tracks are shown struck through, where they would otherwise be.</InfoTip></h2>
             <input class="text filter" placeholder="Filter…" @bind="_filter" @bind:event="oninput" />
         </div>
-        <p class="muted">
-            What the next sync publishes, in order. Excluded tracks are shown struck through, where they would otherwise be.
-            @foreach (var w in _plan!.Warnings) { <span class="err-text">@(" " + w)</span> }
-            @if (_iconIndex is null && Icons.LastError is not null) { <span class="err-text">@(" " + Icons.LastError)</span> }
-        </p>
+        @if (_plan!.Warnings.Count > 0 || (_iconIndex is null && Icons.LastError is not null))
+        {
+            <p class="muted">
+                @foreach (var w in _plan.Warnings) { <span class="err-text">@(w + " ")</span> }
+                @if (_iconIndex is null && Icons.LastError is not null) { <span class="err-text">@Icons.LastError</span> }
+            </p>
+        }
         <div class="table-wrap">
         <table class="eps">
             <thead>
@@ -413,6 +416,11 @@ else
         {
             await Playlists.UpdateSettingsAsync(Id, _settings);
             _message = "Settings saved. They apply on the next sync.";
+            if (CardChanged)
+            {
+                // After the settings: attaching an existing playlist pauses syncing, which must not be undone by them.
+                _message = $"Settings saved. {await ApplyCardAsync()}";
+            }
             _editing = false;
             await LoadAsync();
         }
@@ -473,32 +481,27 @@ else
         _changingCard = true;
     }
 
-    private async Task ApplyCardAsync()
+    /// <summary>A different Yoto playlist (or a new one) is picked but not saved yet.</summary>
+    private bool CardChanged => _changingCard && _pickCardId != _playlist!.YotoCardId;
+
+    /// <summary>Switches to the picked Yoto playlist; part of saving the settings. Returns what happened.</summary>
+    private async Task<string> ApplyCardAsync()
     {
+        _changingCard = false;
         if (_pickCardId is null)
         {
             await Playlists.ClearCardAsync(Id);
-            _message = "Yoto playlist detached. The next sync creates a new one.";
-            _changingCard = false;
-            await LoadAsync();
-            return;
+            return "Yoto playlist detached. The next sync creates a new one.";
         }
 
-        _busy = true;
         try
         {
             var result = await Adopter.AttachAsync(Id, _pickCardId, _pickKeep);
-            _message = result.Describe();
-            _changingCard = false;
-            await LoadAsync();
+            return result.Describe();
         }
         catch (Exception ex)
         {
-            _message = $"Couldn't attach playlist: {ex.Message}";
-        }
-        finally
-        {
-            _busy = false;
+            return $"Couldn't attach playlist: {ex.Message}";
         }
     }
 
