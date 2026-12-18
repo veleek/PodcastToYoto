@@ -208,4 +208,7 @@ A nightly backup (03:30 local time by default) writes `podcast-to-yoto-<timestam
 | `Backup:TimeOfDay` | `03:30`   | container local time (`TZ`)                                                                      |
 | `Backup:Keep`      | `14`      |                                                                                                  |
 
-To restore: stop the container, unzip `app.db` and `keys/` into the data directory (replacing what's there), `chown -R 1654:1654`, start it again.
+To restore, stop the app and run `./restore-backup.ps1 [zip] [-DataDirectory <dir>]` (defaults: the newest zip in `.data/backups`, restored
+into `.data`). It moves the current `app.db` and `keys/` to `{data}/pre-restore-<timestamp>/`, then puts the backup's in their place. On the
+server, `chown -R 1654:1654` the data directory afterwards. Newer migrations apply on the next start. Yoto refresh tokens are single-use, so expect
+to reconnect Yoto after restoring an older backup.
