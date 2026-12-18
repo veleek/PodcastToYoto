@@ -15,12 +15,6 @@ public enum SyncTrigger { Schedule, Manual, Startup }
 public enum SourceKind { Podcast, YotoPlaylist }
 
 /// <summary>
-/// How a Yoto playlist source picks its non-favourite tracks: the first <see cref="Subscription.RecentCount"/> in its order,
-/// or a weekly rotation through the whole source (<see cref="Subscription.RotationNumber"/>).
-/// </summary>
-public enum TrackSelection { First, RotateWeekly }
-
-/// <summary>
 /// How an episode is treated when planning: <see cref="Favourite"/> = always on the playlist (subject to the caps),
 /// <see cref="Excluded"/> = never on it (e.g. announcements or trailers you don't want), <see cref="Normal"/> = picked by the usual rules.
 /// </summary>
@@ -132,7 +126,13 @@ public sealed class Subscription
     /// </summary>
     public int RecentCount { get; set; } = 25;
 
-    /// <summary>Most episodes this podcast contributes (recent + favourites).</summary>
+    /// <summary>
+    /// N more tracks from the rest of the source (older episodes, or the tracks after the first <see cref="RecentCount"/>),
+    /// a new set each week until all have played (see <see cref="Sync.TrackRotation"/>). 0 = no rotation.
+    /// </summary>
+    public int RotatingCount { get; set; }
+
+    /// <summary>Most episodes this podcast contributes (recent + rotating + favourites).</summary>
     public int MaxTracks { get; set; } = 100;
 
     /// <summary>
@@ -143,9 +143,6 @@ public sealed class Subscription
     public PlaylistOrder Order { get; set; } = PlaylistOrder.NewestFirst;
 
     public bool UseOwnOrder { get; set; }
-
-    /// <summary>Yoto playlist sources: first N, or a weekly rotation of N (see <see cref="Sync.TrackRotation"/>).</summary>
-    public TrackSelection Selection { get; set; } = TrackSelection.First;
 
     /// <summary>The current rotation (0 = none yet); its tracks have this <see cref="Episode.RotationNumber"/>.</summary>
     public int RotationNumber { get; set; }

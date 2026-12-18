@@ -24,7 +24,6 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         builder.Properties<SyncTrigger>().HaveConversion<string>();
         builder.Properties<SyncResult>().HaveConversion<string>();
         builder.Properties<SourceKind>().HaveConversion<string>();
-        builder.Properties<TrackSelection>().HaveConversion<string>();
         builder.Properties<TrackState>().HaveConversion<string>();
     }
 

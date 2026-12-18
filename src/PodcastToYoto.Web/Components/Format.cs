@@ -34,6 +34,19 @@ public static class Format
         week.IsNew ? "new tracks picked on the next sync"
         : $"new tracks {Local(week.NextChangeAt, "ddd d MMM HH:mm")} ({Until(week.NextChangeAt, now)})";
 
+    /// <summary>
+    /// How a source picks its tracks: "3 most recent + 2 rotating weekly + favourites", or for a Yoto playlist source
+    /// "first 3 in track order + 2 rotating weekly + favourites". Parts that are 0 are left out.
+    /// </summary>
+    public static string Selection(PodcastToYoto.Web.Data.Subscription s)
+    {
+        var parts = new List<string>();
+        if (s.RecentCount > 0) parts.Add(s.IsYotoPlaylist ? $"first {s.RecentCount} in {TrackOrder(s.Order)}" : $"{s.RecentCount} most recent");
+        if (s.RotatingCount > 0) parts.Add($"{s.RotatingCount} rotating weekly");
+        parts.Add("favourites");
+        return string.Join(" + ", parts);
+    }
+
     /// <summary>"NoChange" → "No change", "DryRun" → "Dry run".</summary>
     public static string Words(Enum value)
     {

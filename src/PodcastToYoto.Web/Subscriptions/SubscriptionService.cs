@@ -150,7 +150,7 @@ public sealed class SubscriptionService(
             .SetProperty(x => x.LogoIcon, mediaId is null ? LogoIconMode.Off : mode), ct);
     }
 
-    /// <summary>A rotating Yoto playlist source picks its next tracks on the next sync (<see cref="TrackRotation.RotateEarly"/>).</summary>
+    /// <summary>A rotating source picks its next tracks on the next sync (<see cref="TrackRotation.RotateEarly"/>).</summary>
     public async Task RotateEarlyAsync(int id, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);

@@ -5,7 +5,7 @@ using PodcastToYoto.Web.Data;
 namespace PodcastToYoto.Web.Subscriptions;
 
 /// <summary>Editable settings of one podcast within a playlist (form model).</summary>
-public sealed class SubscriptionSettings
+public sealed class SubscriptionSettings : IJsonOnDeserialized
 {
     /// <summary>Podcast feed, or an existing Yoto playlist (see <see cref="ForYotoPlaylist"/>). Not editable.</summary>
     public SourceKind Kind { get; set; } = SourceKind.Podcast;
@@ -49,8 +49,23 @@ public sealed class SubscriptionSettings
     [Range(1, 100, ErrorMessage = "Between 1 and 100 (Yoto's track limit).")]
     public int MaxTracks { get; set; } = 100;
 
-    /// <summary>Yoto playlist sources: the first <see cref="RecentCount"/> tracks, or a weekly rotation of that many.</summary>
-    public TrackSelection Selection { get; set; } = TrackSelection.First;
+    /// <summary>A new set of this many older episodes (or later tracks) each week, on top of <see cref="RecentCount"/>.</summary>
+    [Range(0, 100, ErrorMessage = "Between 0 and 100.")]
+    public int RotatingCount { get; set; }
+
+    /// <summary>
+    /// Import only. Files exported before <see cref="RotatingCount"/> had "selection": "RotateWeekly" on Yoto playlist
+    /// sources, meaning <see cref="RecentCount"/> tracks rotating weekly.
+    /// </summary>
+    [JsonPropertyName("selection"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LegacySelection { get; set; }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (string.Equals(LegacySelection, "RotateWeekly", StringComparison.OrdinalIgnoreCase) && RotatingCount == 0)
+            (RotatingCount, RecentCount) = (RecentCount, 0);
+        LegacySelection = null;
+    }
 
     /// <summary>This podcast's own order when the playlist groups by podcast; only used with <see cref="UseOwnOrder"/>.</summary>
     public PlaylistOrder Order { get; set; } = PlaylistOrder.NewestFirst;
@@ -86,7 +101,7 @@ public sealed class SubscriptionSettings
         Enabled = s.Enabled,
         RecentCount = s.RecentCount,
         MaxTracks = s.MaxTracks,
-        Selection = s.Selection,
+        RotatingCount = s.RotatingCount,
         Order = s.Order,
         UseOwnOrder = s.UseOwnOrder,
         IncludeTrailers = s.IncludeTrailers,
@@ -102,9 +117,9 @@ public sealed class SubscriptionSettings
         s.FeedUrl = FeedUrl.Trim();
         s.Enabled = Enabled;
         s.MaxTracks = MaxTracks;
-        // A new rotation size or mode starts a new week on the next sync.
-        if (s.Selection != Selection || s.RecentCount != RecentCount) s.RotationStartedAt = null;
-        s.Selection = Selection;
+        // A new rotation size, or a new recent count (which changes what's rotated through), starts a new week on the next sync.
+        if (s.RotatingCount != RotatingCount || s.RecentCount != RecentCount) s.RotationStartedAt = null;
+        s.RotatingCount = RotatingCount;
         s.RecentCount = RecentCount;
         s.Order = Order;
         s.UseOwnOrder = UseOwnOrder;

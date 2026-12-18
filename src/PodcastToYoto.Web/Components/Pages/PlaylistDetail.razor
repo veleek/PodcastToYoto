@@ -162,16 +162,16 @@ else
                         <div class="grow">
                             <div><a class="stretch" href="/playlists/@Id/podcasts/@s.Id"><strong>@s.Name</strong></a></div>
                             <div class="muted">
+                                @{ var week = _plan?.Rotations.FirstOrDefault(r => r.Source.Id == s.Id); }
                                 @if (s.IsYotoPlaylist)
                                 {
-                                    var week = _plan?.Rotations.FirstOrDefault(r => r.Source.Id == s.Id);
-                                    <span>Yoto playlist · @_plannedPer.GetValueOrDefault(s.Id) on playlist · @(week is not null ? $"{s.RecentCount} rotating weekly + " : s.RecentCount > 0 ? $"first {s.RecentCount} + " : "")@s.Episodes.Count(e => e.IsFavourite) favourites@(s.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "") of @s.Episodes.Count tracks
+                                    <span>Yoto playlist · @_plannedPer.GetValueOrDefault(s.Id) on playlist · @(s.RecentCount > 0 ? $"first {s.RecentCount} + " : "")@(s.RotatingCount > 0 ? $"{s.RotatingCount} rotating weekly + " : "")@s.Episodes.Count(e => e.IsFavourite) favourites@(s.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "") of @s.Episodes.Count tracks
                                     · max @s.MaxTracks@(week is not null ? $" · {Format.NextRotation(week, Time.GetUtcNow())}" : "") · checked @Format.Ago(s.LastPolledAt, Time.GetUtcNow())</span>
                                 }
                                 else
                                 {
                                     <span>@_plannedPer.GetValueOrDefault(s.Id) on playlist · @s.Episodes.Count episodes · @s.Episodes.Count(e => e.IsFavourite) favourites@(s.Episodes.Count(e => e.IsExcluded) is > 0 and var x ? $" · {x} excluded" : "")
-                                    · newest @s.RecentCount, max @s.MaxTracks · checked @Format.Ago(s.LastPolledAt, Time.GetUtcNow())</span>
+                                    · newest @s.RecentCount@(s.RotatingCount > 0 ? $" + {s.RotatingCount} rotating weekly" : ""), max @s.MaxTracks@(week is not null ? $" · {Format.NextRotation(week, Time.GetUtcNow())}" : "") · checked @Format.Ago(s.LastPolledAt, Time.GetUtcNow())</span>
                                 }
                             </div>
                         </div>
