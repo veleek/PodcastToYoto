@@ -80,9 +80,9 @@ form.form .field { display: grid; gap: .25rem; }
 form.form .field > .cap { font-weight: 500; }
 .action-with-tip { display: inline-flex; gap: .35rem; align-items: center; }
 /* Settings expander at the bottom of a page's info card */
-button.disclosure { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: .9rem; padding: .7rem .1rem .1rem; border: none; border-top: 1px solid var(--border); border-radius: 0; background: none; font-weight: 600; text-align: left; }
-button.disclosure:hover { color: var(--accent-text); }
-button.disclosure .chev { color: var(--muted); }
+button.disclosure { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: .9rem; padding: .6rem .5rem; border: none; border-top: 1px solid var(--border); border-radius: 0; background: none; color: var(--accent-text); font-weight: 600; text-align: left; }
+button.disclosure:hover, button.disclosure:focus-visible { background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+button.disclosure .chev { color: inherit; font-size: .8rem; }
 .disclosure-body { margin-top: .9rem; }
 /* Sub-section of a card, e.g. the podcast icon under the podcast settings */
 .card-section { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border); }
