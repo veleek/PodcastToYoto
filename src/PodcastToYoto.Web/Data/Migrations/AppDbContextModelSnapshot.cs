@@ -210,6 +210,9 @@ namespace PodcastToYoto.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IncludeBonus")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("IncludeTrailers")
                         .HasColumnType("INTEGER");
 

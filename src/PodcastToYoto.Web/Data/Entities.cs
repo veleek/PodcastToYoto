@@ -152,6 +152,9 @@ public sealed class Subscription
 
     public bool IncludeTrailers { get; set; }
 
+    /// <summary>Include bonus episodes (itunes:episodeType = bonus).</summary>
+    public bool IncludeBonus { get; set; }
+
     /// <summary>
     /// Opt-out of icon matching: true = leave the player's default icon. (Stored inverted so existing rows,
     /// which get the column default false, keep icon matching on.)

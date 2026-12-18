@@ -88,6 +88,7 @@
     @if (!Model.IsYotoPlaylist)
     {
         <label class="check"><InputCheckbox @bind-Value="Model.IncludeTrailers" /> Include trailers</label>
+        <label class="check"><InputCheckbox @bind-Value="Model.IncludeBonus" /> Include bonus episodes</label>
         <label class="check"><InputCheckbox @bind-Value="Model.MatchIcons" /> Episode icons: pick a Yoto icon from the emoji in each title</label>
     }
     <label class="check"><InputCheckbox @bind-Value="Model.Enabled" /> <span>Included in the playlist <span class="hint">Untick to keep its settings and favourites but leave its tracks off the playlist.</span></span></label>

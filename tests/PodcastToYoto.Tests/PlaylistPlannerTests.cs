@@ -14,8 +14,8 @@ public class PlaylistPlannerTests
         PublishedAt = Day0.AddDays(i), FirstSeenAt = Day0,
     }).ToList();
 
-    private static Subscription Sub(int recent = 3, int max = 100, PlaylistOrder order = PlaylistOrder.NewestFirst, bool trailers = false) =>
-        new() { Name = "s", FeedUrl = "https://x", RecentCount = recent, MaxTracks = max, Order = order, IncludeTrailers = trailers };
+    private static Subscription Sub(int recent = 3, int max = 100, PlaylistOrder order = PlaylistOrder.NewestFirst, bool trailers = false, bool bonus = false) =>
+        new() { Name = "s", FeedUrl = "https://x", RecentCount = recent, MaxTracks = max, Order = order, IncludeTrailers = trailers, IncludeBonus = bonus };
 
     private static string[] Titles(PlannedPlaylist p) => p.Episodes.Select(e => e.Title).ToArray();
 
@@ -79,6 +79,17 @@ public class PlaylistPlannerTests
 
         Assert.Equal(new[] { "e4", "e3" }, Titles(PlaylistPlanner.Plan(Sub(recent: 2), eps)));
         Assert.Equal(new[] { "e5", "e4" }, Titles(PlaylistPlanner.Plan(Sub(recent: 2, trailers: true), eps)));
+    }
+
+    [Fact]
+    public void Bonus_excluded_unless_enabled()
+    {
+        var eps = Eps(5);
+        eps[4].EpisodeType = "Bonus"; // e5
+        eps[3].EpisodeType = "full"; // e4
+
+        Assert.Equal(new[] { "e4", "e3" }, Titles(PlaylistPlanner.Plan(Sub(recent: 2), eps)));
+        Assert.Equal(new[] { "e5", "e4" }, Titles(PlaylistPlanner.Plan(Sub(recent: 2, bonus: true), eps)));
     }
 
     [Fact]

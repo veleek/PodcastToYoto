@@ -86,6 +86,9 @@ public sealed class SubscriptionSettings : IJsonOnDeserialized
 
     public bool IncludeTrailers { get; set; }
 
+    /// <summary>Include bonus episodes (itunes:episodeType = bonus).</summary>
+    public bool IncludeBonus { get; set; }
+
     /// <summary>Pick each episode's icon from the emoji in its title.</summary>
     public bool MatchIcons { get; set; } = true;
 
@@ -105,6 +108,7 @@ public sealed class SubscriptionSettings : IJsonOnDeserialized
         Order = s.Order,
         UseOwnOrder = s.UseOwnOrder,
         IncludeTrailers = s.IncludeTrailers,
+        IncludeBonus = s.IncludeBonus,
         MatchIcons = !s.UseDefaultIcon,
         LogoIcon = s.LogoIcon,
     };
@@ -124,6 +128,7 @@ public sealed class SubscriptionSettings : IJsonOnDeserialized
         s.Order = Order;
         s.UseOwnOrder = UseOwnOrder;
         s.IncludeTrailers = IncludeTrailers;
+        s.IncludeBonus = IncludeBonus;
         s.UseDefaultIcon = !MatchIcons;
     }
 }

@@ -240,6 +240,7 @@ public static class PlaylistPlanner
         var candidates = episodes
             .Where(e => includeExcluded || !e.IsExcluded)
             .Where(e => s.IncludeTrailers || !string.Equals(e.EpisodeType, "trailer", StringComparison.OrdinalIgnoreCase))
+            .Where(e => s.IncludeBonus || !string.Equals(e.EpisodeType, "bonus", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(e => e.PublishedAt ?? DateTimeOffset.MinValue)
             .ThenByDescending(e => e.FirstSeenAt)
             .ToList();
