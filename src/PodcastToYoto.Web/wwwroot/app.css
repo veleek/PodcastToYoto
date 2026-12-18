@@ -19,6 +19,9 @@
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
 header.top { display: flex; align-items: center; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border); background: var(--card); }
 header.top a { color: inherit; text-decoration: none; font-weight: 600; }
+header.top a.nav-link { display: inline-flex; align-items: center; gap: .35rem; }
+header.top a.nav-link:hover { color: var(--accent-text); }
+.nav-icon { width: 1.15em; height: 1.15em; flex-shrink: 0; }
 main { max-width: 960px; margin: 0 auto; padding: 1rem; }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
 .card h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
@@ -142,7 +145,7 @@ a .ext { font-size: .8em; margin-left: .1em; }
 .subs a.stretch, .subs a.stretch:hover { color: inherit; text-decoration: none; }
 .subs a.stretch::after { content: ""; position: absolute; inset: 0; border-radius: 8px; }
 .subs .sub a.cardlink { position: relative; z-index: 1; }
-button.primary:hover, .button.primary:hover { filter: brightness(1.1); }
+button.primary:not(:disabled):hover, .button.primary:hover { filter: brightness(1.1); }
 :focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
 /* <FocusOnNavigate Selector="h1"> moves focus to the page heading after each navigation (so screen readers announce
    the new page). That focus is programmatic, not something the user can tab to, so don't draw a ring for it. */
