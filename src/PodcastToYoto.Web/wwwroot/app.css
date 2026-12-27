@@ -78,7 +78,8 @@ form.form .form-actions > button.primary { padding: .55rem 1.6rem; font-weight: 
 button.primary.idle, button.primary.idle:hover { background: var(--card); border-color: var(--border); color: var(--muted); filter: none; cursor: default; font-weight: 400; }
 /* Pickers inside a settings form keep their own look */
 form.form .picker label.pick { display: flex; font-weight: 400; }
-form.form .toast label.row { display: flex; font-weight: 400; }
+form.form .toast label.row { display: flex; flex-wrap: nowrap; font-weight: 400; }
+form.form .toast label.row > input { flex: none; }
 form.form .field { display: grid; gap: .25rem; }
 form.form .field > .cap { font-weight: 500; }
 .action-with-tip { display: inline-flex; gap: .35rem; align-items: center; }
